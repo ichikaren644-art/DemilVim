@@ -1,7 +1,11 @@
-# DemilVim Android IDE
+<p align="center">
+  <img src="docs/images/demilvim-icon.png" alt="DemilVim APK icon" width="150">
+</p>
+
+<h1 align="center">DemilVim Android IDE</h1>
 
 <p align="center">
-  <img src="docs/images/demilvim-banner.png" alt="DemilVim Android IDE" width="900">
+  <img src="docs/images/demilvim-banner.png" alt="DemilVim Android IDE banner" width="900">
 </p>
 
 A working, on-device-built Android port of Neovide with a Termux-hosted
@@ -10,6 +14,27 @@ development runtime, offline LazyVim, and an OpenCode terminal agent.
 Repository: `https://github.com/ichikaren644-art/DemilVim`
 
 Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/tag/v0.1.0`
+
+Download `DemilVim-v0.1.0-arm64.apk` from the release page and tap it in Files
+to install. The shell installer cannot read FUSE-backed APK paths on device.
+
+## Preview
+
+<video controls width="900" poster="https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/docs/media/demilvim-preview-poster.jpg">
+  <source src="https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/docs/media/demilvim-preview.mp4" type="video/mp4">
+</video>
+
+[Watch or download the preview MP4](docs/media/demilvim-preview.mp4)
+
+## Highlights
+
+- Native Android Neovide GUI targeting ARM64 Android 15 / API 35.
+- Termux-hosted headless Neovim server at `127.0.0.1:7777`, with live wake and
+  reconnect after an unexpected server exit.
+- Touch-first editor controls, virtual keyboard and physical keyboard hotplug.
+- Offline LazyVim bundle with Catppuccin Mocha default and persisted Android
+  appearance settings.
+- Authenticated local IPC control plane for future approval-gated automation.
 
 ## Runtime and distro links
 

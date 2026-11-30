@@ -1,0 +1,244 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Start Neovim in Termux and let the Neovide APK attach to it over localhost.
+#
+# This uses the real Termux environment, so clang/clang++, python3, npm and
+# your normal Termux config are all available inside Neovide. The server is
+# supervised: if nvim exits, it is restarted automatically, so closing the GUI
+# never makes the next launch fail.
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
+SERVER=${SERVER:-127.0.0.1:7777}
+NEOVIDE_DIR=${NEOVIDE_DIR:-$HOME}
+ASSET_CONFIG=${NEOVIDE_CONFIG_SOURCE:-$HOME/neovide-android/assets/config/nvim}
+TERMUX_CONFIG=${NEOVIDE_TERMUX_CONFIG:-$HOME/.config/nvim}
+SERVER_FILE=${SERVER_FILE:-/sdcard/Download/neovide-server.txt}
+STATUS_FILE=${STATUS_FILE:-/sdcard/Download/neovide-runtime.json}
+LOCK_FILE=${LOCK_FILE:-$HOME/.neovide-server.lock}
+LOG_FILE=${LOG_FILE:-/sdcard/Download/termux-nvim-server.log}
+IPC_SCRIPT=${IPC_SCRIPT:-$SCRIPT_DIR/tools/demilvim_ipc.py}
+IPC_TOKEN_FILE=${IPC_TOKEN_FILE:-/sdcard/Download/demilvim-ipc.json}
+IPC_SOCKET_NAME=${IPC_SOCKET_NAME:-demilvim.ipc}
+STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+RESTARTS=0
+BACKOFF=1
+LAST_START=0
+
+server_pid() {
+  pgrep -f "nvim --headless --listen $SERVER" | head -1 || true
+}
+
+supervisor_pid() {
+  # The supervisor itself has an unambiguous PID. External callers must not
+  # guess from command lines: a shell that merely mentions this script matches.
+  if [ "${NEOVIDE_SUPERVISOR:-0}" = 1 ]; then
+    echo "$$"
+    return 0
+  fi
+  local candidate=""
+  if [ -f "$STATUS_FILE" ]; then
+    candidate=$(sed -n 's/.*"supervisor_pid":\([0-9][0-9]*\).*/\1/p' "$STATUS_FILE" | head -1)
+  fi
+  if [ -n "$candidate" ] && kill -0 "$candidate" 2>/dev/null \
+    && tr '\0' '\n' < "/proc/$candidate/environ" 2>/dev/null | grep -qx 'NEOVIDE_SUPERVISOR=1'; then
+    echo "$candidate"
+  else
+    echo ""
+  fi
+}
+
+# Authenticated local control channel. The Python server owns an abstract
+# AF_UNIX socket and rotates a per-attach token in shared storage; the Android
+# GUI is the only external UID allowed to connect.
+start_ipc() {
+  [ -f "$IPC_SCRIPT" ] || return 0
+  local gui_uid allowed
+  gui_uid=$(pm list packages -U dev.neovide.android 2>/dev/null \
+    | sed -n 's/.*uid:\([0-9][0-9]*\).*/\1/p' | head -1 || true)
+  allowed="$(id -u)"
+  if [ -n "$gui_uid" ]; then
+    allowed="$allowed,$gui_uid"
+  fi
+  DEMILVIM_ALLOWED_UIDS="$allowed" \
+  DEMILVIM_TOKEN_FILE="$IPC_TOKEN_FILE" \
+  DEMILVIM_SOCKET_NAME="$IPC_SOCKET_NAME" \
+  DEMILVIM_NVIM_SERVER="$SERVER" \
+    python3 "$IPC_SCRIPT" >>"$LOG_FILE" 2>&1 </dev/null &
+  IPC_PID=$!
+  echo "Started authenticated IPC at @$IPC_SOCKET_NAME (pid $IPC_PID)"
+}
+
+stop_ipc() {
+  if [ -n "${IPC_PID:-}" ] && kill -0 "$IPC_PID" 2>/dev/null; then
+    kill "$IPC_PID" 2>/dev/null || true
+    wait "$IPC_PID" 2>/dev/null || true
+  fi
+  IPC_PID=""
+  rm -f "$IPC_TOKEN_FILE" "${IPC_TOKEN_FILE}.tmp"
+}
+
+# A process-based liveness check never blocks. RPC probing is separate and has a
+# strict timeout: an interactive prompt inside nvim can stall RPC indefinitely,
+# but that is not a reason to kill the user's session or start a second server.
+rpc_alive() {
+  timeout -k 1 2 nvim --server "$SERVER" --remote-expr '1' >/dev/null 2>&1
+}
+
+write_status() {
+  local state=$1
+  local pid=${2:-}
+  local sup=${3:-$$}
+  local rpc=${4:-false}
+  local ipc=false
+  local now
+  if [ -n "${IPC_PID:-}" ] && kill -0 "$IPC_PID" 2>/dev/null; then
+    ipc=true
+  fi
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  printf '{"state":"%s","server":"%s","pid":%s,"supervisor_pid":%s,"rpc":%s,"ipc":%s,"restarts":%s,"started_at":"%s","updated_at":"%s"}\n' \
+    "$state" "$SERVER" "${pid:-null}" "${sup:-null}" "$rpc" "$ipc" "$RESTARTS" "$STARTED_AT" "$now" \
+    > "$STATUS_FILE"
+}
+
+report_live_server() {
+  local pid
+  pid=$(server_pid)
+  if rpc_alive; then
+    write_status running "$pid" "$(supervisor_pid)" true
+    echo "Termux nvim server already running at $SERVER"
+  else
+    write_status stalled "$pid" "$(supervisor_pid)" false
+    echo "Termux nvim process exists at $SERVER but RPC is not responding"
+    echo "It may be waiting on an interactive prompt; leaving it untouched"
+  fi
+}
+
+if [[ ${1:-} == --status ]]; then
+  if [ -f "$STATUS_FILE" ]; then
+    cat "$STATUS_FILE"
+  else
+    echo '{"state":"unknown","server":"'"$SERVER"'"}'
+  fi
+  exit 0
+fi
+
+# Default: add missing managed files but never overwrite user edits. An explicit
+# NEOVIDE_SYNC_CONFIG=force creates a timestamped backup before overwriting.
+sync_config() {
+  [ -d "$ASSET_CONFIG" ] || return 0
+  mkdir -p "$TERMUX_CONFIG"
+  if [ "${NEOVIDE_SYNC_CONFIG:-add}" = force ]; then
+    local stamp
+    stamp=$(date +%Y%m%d%H%M%S)
+    if [ -d "$TERMUX_CONFIG" ]; then
+      cp -a "$TERMUX_CONFIG" "$HOME/.config/nvim.neovide-backup.$stamp"
+    fi
+    cp -a "$ASSET_CONFIG/." "$TERMUX_CONFIG/"
+    echo "Forced DemilVim config sync; backup at ~/.config/nvim.neovide-backup.$stamp"
+  else
+    cp -an "$ASSET_CONFIG/." "$TERMUX_CONFIG/" 2>/dev/null || true
+  fi
+}
+
+sync_config
+
+if [ -n "$(server_pid)" ]; then
+  report_live_server
+  exit 0
+fi
+
+# The first invocation (from Neovide's RUN_COMMAND or Termux's .bashrc) starts
+# one detached supervisor and returns immediately. That way Android cannot kill
+# the server just because the RUN_COMMAND service finished.
+if [[ ${NEOVIDE_SUPERVISOR:-0} != 1 ]]; then
+  mkdir -p "$(dirname "$LOCK_FILE")"
+  exec 9>"$LOCK_FILE"
+  if flock -n 9; then
+    setsid nohup env NEOVIDE_SUPERVISOR=1 bash "$0" "$@" \
+      >>"$LOG_FILE" 2>&1 </dev/null 9>&- &
+    echo "Started detached Termux nvim supervisor for $SERVER"
+  else
+    echo "Termux nvim supervisor already active for $SERVER"
+  fi
+  exit 0
+fi
+
+# Supervisor process: hold the lock for its whole lifetime so repeated launches
+# never create a second nvim on the same port.
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+  echo "Another Termux nvim supervisor already owns $LOCK_FILE"
+  exit 0
+fi
+
+mkdir -p "$NEOVIDE_DIR"
+cd "$NEOVIDE_DIR"
+
+if ! command -v clang >/dev/null 2>&1; then
+  pkg install -y clang
+fi
+
+CHILD_PID=""
+IPC_PID=""
+cleanup() {
+  stop_ipc
+  if [ -n "$CHILD_PID" ] && kill -0 "$CHILD_PID" 2>/dev/null; then
+    kill "$CHILD_PID" 2>/dev/null || true
+  fi
+  CHILD_PID=""
+  write_status stopped ""
+  rm -f "$SERVER_FILE"
+}
+
+on_signal() {
+  # A TERM/INT trap must exit explicitly; otherwise the supervisor restarts nvim.
+  trap - EXIT INT TERM
+  cleanup
+  exit 0
+}
+
+trap cleanup EXIT
+trap on_signal INT TERM
+
+mkdir -p "$(dirname "$SERVER_FILE")" "$(dirname "$STATUS_FILE")" "$(dirname "$LOG_FILE")"
+printf '%s\n' "$SERVER" > "$SERVER_FILE"
+write_status starting ""
+start_ipc
+echo "Neovide will attach to Termux nvim at $SERVER"
+echo "Working directory: $NEOVIDE_DIR"
+
+while true; do
+  # Start nvim in the background: a foreground nvim blocks the whole monitoring
+  # loop, which previously left the status file stuck at "starting".
+  write_status starting ""
+  echo "Starting Termux nvim at $SERVER"
+  LAST_START=$(date +%s)
+  nvim --headless --listen "$SERVER" "$@" &
+  CHILD_PID=$!
+
+  while kill -0 "$CHILD_PID" 2>/dev/null; do
+    if [ -f "$IPC_SCRIPT" ] && { [ -z "$IPC_PID" ] || ! kill -0 "$IPC_PID" 2>/dev/null; }; then
+      start_ipc
+    fi
+    # Publish a fresh status before probing. If an RPC client ever hangs, the
+    # file still reflects the live process instead of a stale snapshot.
+    write_status stalled "$CHILD_PID" "$$" false
+    if rpc_alive; then
+      write_status running "$CHILD_PID" "$$" true
+      if [ $(( $(date +%s) - LAST_START )) -ge 30 ]; then
+        BACKOFF=1
+      fi
+    fi
+    sleep 5
+  done
+
+  wait "$CHILD_PID" 2>/dev/null || true
+  CHILD_PID=""
+  RESTARTS=$((RESTARTS + 1))
+  write_status restarting ""
+  echo "Termux nvim exited; restarting in ${BACKOFF}s"
+  sleep "$BACKOFF"
+  if [ "$BACKOFF" -lt 30 ]; then
+    BACKOFF=$((BACKOFF * 2))
+  fi
+done

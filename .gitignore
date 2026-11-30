@@ -1,0 +1,32 @@
+# Build outputs, local binaries and signing material.
+# debug.jks is generated locally by package-apk.sh and must never be committed.
+*.apk
+*.idsig
+*.so
+*.zip
+*.jar
+*.jks
+*.keystore
+debug.jks
+
+# Generated/working directories.
+/apk-work/
+/fake-ndk/
+/bin/
+/neovide/target/
+/neovide/target-ubuntu/
+/neovide/website/book/
+
+# Python/editor caches.
+__pycache__/
+*.pyc
+*.log
+
+# Superseded experiments and backups retained only on the device.
+/backup-*/
+/neovide-build1.apk
+/neovide-build3.apk
+
+# Local runtime state must stay out of source control.
+/demilvim-ipc.json
+/neovide-server.txt

@@ -1,0 +1,16 @@
+[target.aarch64-linux-android]
+linker = "/data/data/com.termux/files/home/neovide-android/bin/clang-android"
+rustflags = [
+  "-C", "link-arg=--target=aarch64-linux-android26",
+  "-C", "link-arg=--sysroot=/data/data/com.termux/files/home/neovide-android/fake-ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot",
+  "-C", "link-arg=-fuse-ld=lld",
+]
+
+[env]
+ANDROID_JAR = "/data/data/com.termux/files/home/neovide-android/android.jar"
+ANDROID_D8_JAR = "/data/data/com.termux/files/home/neovide-android/d8.jar"
+JAVA_HOME = "/data/data/com.termux/files/usr/lib/jvm/java-21-openjdk"
+ANDROID_NDK = "/data/data/com.termux/files/home/neovide-android/fake-ndk"
+CC_aarch64_linux_android = "/data/data/com.termux/files/home/neovide-android/bin/clang-android"
+CXX_aarch64_linux_android = "/data/data/com.termux/files/home/neovide-android/bin/clangpp-android"
+AR_aarch64_linux_android = "/data/data/com.termux/files/usr/bin/llvm-ar"

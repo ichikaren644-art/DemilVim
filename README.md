@@ -1,0 +1,83 @@
+# DemilVim Android IDE
+
+A working, on-device-built Android port of Neovide with a Termux-hosted
+development runtime, offline LazyVim, and an OpenCode terminal agent.
+
+Repository: `https://github.com/ichikaren644-art/DemilVim`
+
+This repository is in active Phase 1→11 development. Read the docs before
+changing build or runtime behavior:
+
+- `ARCHITECTURE.md` — current system and target design
+- `ROADMAP.md` — phase status
+- `BUILDING.md` — exact on-device build/install commands
+- `SECURITY.md` — trust boundaries and rules
+- `COMPATIBILITY.md` — device/toolchain support
+- `docs/AUDIT.md` — repository audit
+- `docs/IPC.md` — planned authenticated IPC contract
+- `docs/TERMUX_RECONNECT.md` — Termux wake, intentional detach and live reconnect
+- `docs/OPENCODE_API.md` — OpenCode v2 API probe results
+- `docs/BENCHMARKS.md` — measurement protocol (no fabricated results)
+
+## Current release
+
+```sh
+sha256sum /sdcard/Download/DemilVim-final.apk
+tools/verify-apk.sh /sdcard/Download/DemilVim-final.apk
+```
+
+The current verified build is:
+
+`727a8e34e878f2e28e575194b82168e9518adc49211ac474eadf04d648da4c67`
+
+Its native library hash is `2a396c134f9e0484e1da934eede23e06976f48a906d4f7efb03abfe61b47da08`.
+
+This build restores the `DemilVim` launcher label and adds live Termux reconnect:
+if the supervised server dies while the GUI is attached, DemilVim wakes Termux
+and reattaches the same route instead of exiting. An intentional `:q`, `:qa` or
+`<leader>qq` detach leaves the server running and still closes the GUI. It has
+no bundled nvim fallback. Installation requires a user tap because the shell
+installer cannot read FUSE-backed APK paths on this device.
+
+## Terminal fastfetch
+
+`~/.local/bin/fastfetch` wraps Termux's binary because its default desktop
+layout wraps badly in a 60-column Neovide terminal. A bare `fastfetch` now
+selects a width-safe layout from `stty size` (full layout at >=120 columns,
+compact at >=80, no-logo at >=56, micro otherwise). Explicit flags still pass
+through unchanged.
+
+## Authenticated IPC
+
+The supervisor starts `tools/demilvim_ipc.py`, an abstract AF_UNIX control
+endpoint with `SO_PEERCRED` UID checks and one-time tokens. The Android client
+is in `neovide/src/ipc/secure.rs`. Run the end-to-end protocol test with:
+
+```sh
+python3 tools/ipc_client_test.py
+```
+
+Editor traffic still uses the supervised Neovim TCP channel; the IPC endpoint is
+the control plane for future approval-gated OpenCode operations.
+
+## Environment reports
+
+Capture a redacted toolchain/device snapshot before benchmarking or reporting a
+bug:
+
+```sh
+python3 tools/toolchain_report.py
+python3 tools/toolchain_report.py --out /sdcard/Download/demilvim-toolchain.json
+```
+
+See `docs/TOOLCHAINS.md` and `docs/BENCHMARKS.md` for the full protocol.
+
+## Important design decision
+
+The APK does not copy a full Linux userspace and does not run a hidden Termux
+runtime. Termux and DemilVim are separate apps: the user installs and configures
+Termux, and DemilVim attaches to its supervised headless Neovim server at
+`127.0.0.1:7777`. For convenience, DemilVim may open Termux briefly when that
+server is absent, then return to the IDE. Do not bundle a Termux prefix into the
+APK or start an app-private nvim server; that experiment caused blank-screen
+starts and was rolled back.

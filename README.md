@@ -1,5 +1,9 @@
 # DemilVim Android IDE
 
+<p align="center">
+  <img src="docs/images/demilvim-banner.png" alt="DemilVim Android IDE" width="900">
+</p>
+
 A working, on-device-built Android port of Neovide with a Termux-hosted
 development runtime, offline LazyVim, and an OpenCode terminal agent.
 

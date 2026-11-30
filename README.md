@@ -5,6 +5,8 @@ development runtime, offline LazyVim, and an OpenCode terminal agent.
 
 Repository: `https://github.com/ichikaren644-art/DemilVim`
 
+Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/tag/v0.1.0`
+
 This repository is in active Phase 1→11 development. Read the docs before
 changing build or runtime behavior:
 

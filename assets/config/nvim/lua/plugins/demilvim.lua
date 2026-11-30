@@ -23,7 +23,7 @@ return {
       opts.dashboard = opts.dashboard or {}
       local preset = opts.dashboard.preset or {}
 
-      preset.header = [[
+      local default_header = [[
    ██████╗ ███████╗███╗   ███╗██╗     ██╗██╗   ██╗██╗███╗   ███╗
    ██╔══██╗██╔════╝████╗ ████║██║     ██║██║   ██║██║████╗ ████║
    ██║  ██║█████╗  ██╔████╔██║██║     ██║██║   ██║██║██╔████╔██║
@@ -31,6 +31,20 @@ return {
    ██████╔╝███████╗██║ ╚═╝ ██║███████╗██║╚██████╔╝██║██║ ╚═╝ ██║
    ╚═════╝ ╚══════╝╚═╝     ╚═╝╚══════╝╚═╝ ╚═════╝ ╚═╝╚═╝     ╚═╝
       ]]
+
+      -- Set `vim.g.demilvim_header` in init.lua to use any text you want.
+      -- Invalid values fall back to the bundled art instead of breaking startup.
+      local header = vim.g.demilvim_header
+      if type(header) ~= "string" or header == "" then
+        header = default_header
+      end
+      local ok, err = pcall(function()
+        preset.header = header
+      end)
+      if not ok then
+        vim.notify("DemilVim header not applied: " .. tostring(err), vim.log.levels.WARN)
+        preset.header = default_header
+      end
 
       for _, item in ipairs(preset.keys or {}) do
         if item.desc == "Lazy Extras" then

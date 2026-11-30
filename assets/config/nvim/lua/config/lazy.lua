@@ -31,6 +31,10 @@ require("lazy").setup({
     enabled = false, -- no network/plugin updates on Android
     notify = false,
   },
+  -- Do not hot-reload plugins when a Lua file is edited. A half-written config
+  -- must never tear down the running Termux server or the Android UI; changes
+  -- apply on the next deliberate restart.
+  change_detection = { enabled = false, notify = false },
   performance = {
     rtp = {
       -- disable some rtp plugins

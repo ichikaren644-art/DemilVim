@@ -170,7 +170,7 @@ end
 local header = [[
 ╭────────────────────────────────╮
 │  DEMILVIM OS  ·  TOUCH EDITION │
-│  Termux-linked · no mouse    │
+│  Termux-linked · no mouse      │
 ╰────────────────────────────────╯
 ]]
 

@@ -11,6 +11,14 @@ Repository: `https://github.com/ichikaren644-art/DemilVim`
 
 Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/tag/v0.1.0`
 
+## Runtime and distro links
+
+- Termux app: https://github.com/termux/termux-app — the separate Android
+  runtime that owns the headless Neovim server.
+- DemilVim Lua config: https://github.com/ichikaren644-art/DemilVim/tree/main/assets/config/nvim
+  — the LazyVim-based config that turns a stock Neovim into DemilVim. The
+  matching offline plugin bundle is in `assets/data/nvim/lazy`.
+
 This repository is in active Phase 1→11 development. Read the docs before
 changing build or runtime behavior:
 

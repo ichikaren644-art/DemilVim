@@ -19,6 +19,13 @@ Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/tag/v0.1.
   — the LazyVim-based config that turns a stock Neovim into DemilVim. The
   matching offline plugin bundle is in `assets/data/nvim/lazy`.
 
+### Credits / upstream
+
+DemilVim is an Android derivative of [Neovide](https://github.com/neovide/neovide),
+the GUI for [Neovim](https://github.com/neovim/neovim), based on Neovide 0.17.4.
+It is not a fork of the Neovim core. See [CONTRIBUTORS.md](CONTRIBUTORS.md) for
+upstream credits and the DemilVim-specific work.
+
 ### Install the config in Termux
 
 The APK already bundles this config. To make a plain Termux Neovim behave like
@@ -51,6 +58,7 @@ changing build or runtime behavior:
 - `BUILDING.md` — exact on-device build/install commands
 - `SECURITY.md` — trust boundaries and rules
 - `COMPATIBILITY.md` — device/toolchain support
+- `CONTRIBUTORS.md` — upstream credits and DemilVim-specific work
 - `docs/AUDIT.md` — repository audit
 - `docs/IPC.md` — planned authenticated IPC contract
 - `docs/TERMUX_RECONNECT.md` — Termux wake, intentional detach and live reconnect

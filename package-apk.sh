@@ -8,6 +8,8 @@ SO=${SO:-$PROJECT_ROOT/neovide/target/aarch64-linux-android/release/libneovide.s
 OUT=${OUT:-$PROJECT_ROOT/$APP.apk}
 WORK=$PROJECT_ROOT/apk-work
 PKG=${PKG:-dev.neovide.android}
+VERSION_CODE=${VERSION_CODE:-1}
+VERSION_NAME=${VERSION_NAME:-0.1.0}
 ICON_SRC=${ICON_SRC:-$HOME/file_00000000764482078b9cf6cedae24df4.png}
 # Pure-Rust input path: no IME bridge, no JNI input crashes. A small Java
 # helper is included when present so system bars can be colored on the main
@@ -67,8 +69,8 @@ cat > "$WORK/AndroidManifest.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="$PKG"
-    android:versionCode="1"
-    android:versionName="0.1.0">
+    android:versionCode="$VERSION_CODE"
+    android:versionName="$VERSION_NAME">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
   <uses-feature android:glEsVersion="0x00030000" android:required="true" />
   <uses-permission android:name="android.permission.INTERNET" />
@@ -110,8 +112,8 @@ aapt2 link \
   "${LINK_RES[@]}" \
   --min-sdk-version 26 \
   --target-sdk-version 28 \
-  --version-code 1 \
-  --version-name 0.1.0
+  --version-code "$VERSION_CODE" \
+  --version-name "$VERSION_NAME"
 
 # aapt2 creates a minimal APK; add native libraries, classes.dex and the nvim runtime assets.
 python3 - "$WORK/build/unaligned.apk" "$WORK/lib" "$PROJECT_ROOT/assets" "$WORK/build/classes.dex" <<'PY'

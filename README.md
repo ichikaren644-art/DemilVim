@@ -28,8 +28,6 @@ to install. The shell installer cannot read FUSE-backed APK paths on device.
 
 [Watch the full DemilVim preview on YouTube](https://youtu.be/i1_DW7cj7dY?si=80ooQFCIczkVKM7H)
 
-> GitHub READMEs cannot embed YouTube players directly; the animated preview above
-> links to the full video.
 
 ## Highlights
 

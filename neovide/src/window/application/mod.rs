@@ -437,13 +437,13 @@ impl Application {
             return false;
         }
 
-        // `:q`, `:qa` and `<leader>qq` detach the UI while leaving the server
-        // running. That RPC EOF is intentional: close the GUI. Only a dead
-        // listener means Termux was killed and should be woken.
-        if crate::android_server::termux_server_reachable(&address) {
-            crate::android_log(
-                "android: Termux server still reachable; treating RPC exit as intentional detach",
-            );
+        // Neovim sends `neovide.detach_intent` immediately before closing the
+        // UI channel for `:q`, `:qa` and `<leader>qq`. Only that explicit signal
+        // is an intentional detach. A server restart can leave the listener
+        // reachable again before this event arrives, so reachability alone must
+        // never turn an unexpected RPC EOF into an app close.
+        if crate::bridge::handler::INTENTIONAL_DETACH.swap(false, Ordering::AcqRel) {
+            crate::android_log("android: intentional detach requested; closing editor");
             return false;
         }
 

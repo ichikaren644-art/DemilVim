@@ -78,6 +78,21 @@ cp -a ~/DemilVim/assets/config/nvim/. ~/.config/nvim/
 cp -a ~/DemilVim/assets/data/nvim/lazy/. ~/.local/share/nvim/lazy/
 ```
 
+### Edit Lua configs safely
+
+You can freely edit any Lua file, including dashboard ASCII art. DemilVim
+disables `lazy.nvim` change detection, so a half-written file cannot hot-reload
+plugins, stall the Termux server, or close the Android GUI. Changes apply on the
+next deliberate server restart. Run `:DemilConfigCheck` to validate all config
+files; syntax errors are reported without killing the server.
+
+To customize the dashboard header without touching plugin code, set
+`vim.g.demilvim_header` to any string in `~/.config/nvim/init.lua`:
+
+```lua
+vim.g.demilvim_header = "DEMIL VIM"
+```
+
 This repository is in active Phase 1→11 development. Read the docs before
 changing build or runtime behavior:
 

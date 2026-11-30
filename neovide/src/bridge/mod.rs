@@ -8,7 +8,7 @@ mod api_info;
 mod clipboard;
 mod command;
 mod events;
-mod handler;
+pub(crate) mod handler;
 pub mod session;
 mod setup;
 mod transition;

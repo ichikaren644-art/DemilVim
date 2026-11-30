@@ -23,6 +23,8 @@ use tokio::sync::mpsc::UnboundedSender;
 use winit::event_loop::EventLoopProxy;
 
 use super::ui_commands::UiCommand;
+#[cfg(target_os = "android")]
+pub(crate) static INTENTIONAL_DETACH: AtomicBool = AtomicBool::new(false);
 use crate::LoggingReceiver;
 use crate::LoggingSender;
 use crate::bridge::GuiOption;
@@ -505,6 +507,14 @@ impl Handler for NeovimHandler {
                 }
                 None => warn!("neovide.force_click called with invalid arguments: {arguments:?}"),
             },
+            #[cfg(target_os = "android")]
+            "neovide.exec_detach_handler" | "neovide.detach_intent" => {
+                // An explicit detach must survive the following RPC EOF so the
+                // Android reconnect logic does not mistake it for a dead server.
+                INTENTIONAL_DETACH.store(true, Ordering::Release);
+                send_ui(ParallelCommand::Quit, self);
+            }
+            #[cfg(not(target_os = "android"))]
             "neovide.exec_detach_handler" => {
                 send_ui(ParallelCommand::Quit, self);
             }

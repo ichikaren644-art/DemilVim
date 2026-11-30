@@ -18,12 +18,15 @@ On `android_main()` DemilVim:
 
 A live reconnect path handles this case without a native crash:
 
-1. Neovim RPC reaches EOF and sends `UserEvent::NeovimExited`.
-2. DemilVim probes the fixed address before removing the route.
-3. If the listener is still up, the exit is treated as an intentional detach and
-   the GUI closes normally. This preserves `:q`, `:qa` and `<leader>qq`.
-4. If the listener is gone, DemilVim wakes Termux exactly as on cold start,
-   waits up to 20 seconds, returns to the foreground, and queues a
+1. Neovim sends the explicit `neovide.detach_intent` RPC notification for `:q`,
+   `:qa` and `<leader>qq` immediately before closing the UI channel.
+2. Neovim RPC reaches EOF and sends `UserEvent::NeovimExited`.
+3. DemilVim consumes the explicit detach flag. Only that flag closes the GUI;
+   a bare EOF never does. A supervisor restart can make the listener reachable
+   again before the exit event arrives, so reachability alone is not evidence
+   of an intentional detach.
+4. With no detach flag, DemilVim wakes Termux exactly as on cold start, waits
+   up to 20 seconds, returns to the foreground, and queues a
    `SessionTransition::Connect` for the same route.
 5. Reconnect is guarded by a single-flight atomic; a burst of exit events cannot
    start several servers.
@@ -31,10 +34,14 @@ A live reconnect path handles this case without a native crash:
 Diagnostic lines in `/sdcard/Download/neovide-debug.log`:
 
 ```text
-android: Termux server still reachable; treating RPC exit as intentional detach
+android: intentional detach requested; closing editor
 android: Termux server lost; waking Termux for reconnect
 android: queued Termux server reconnect to 127.0.0.1:7777 for route ...
 ```
+
+If you see the old line
+`android: Termux server still reachable; treating RPC exit as intentional detach`,
+the installed APK predates this fix and can close during a server restart.
 
 If wake fails, the existing exit path closes the GUI. There is no app-private
 nvim fallback: a failed connect never launches a bundled binary behind the

@@ -10,6 +10,9 @@ vim.g.neovide_confirm_quit = false
 vim.api.nvim_create_user_command("NeovideDetach", function()
   local channel = vim.g.neovide_channel_id
   if channel ~= nil and channel ~= 0 then
+    -- Tell the GUI this EOF is deliberate before the channel closes. The GUI
+    -- will quit; the Termux server stays alive and accepts the next attach.
+    pcall(vim.rpcnotify, channel, "neovide.detach_intent")
     pcall(vim.fn.chanclose, channel)
   else
     -- Never fall through to :qa!: this Neovim is the Termux server that the

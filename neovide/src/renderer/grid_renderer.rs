@@ -65,6 +65,9 @@ impl GridRenderer {
         let grid_scale = GridScale::new(font_dimensions);
         let cell_size = GridSize::new(1, 1) * grid_scale;
 
+        #[cfg(target_os = "android")]
+        crate::android_log("renderer: box drawing uses bundled font glyphs on Android");
+
         GridRenderer {
             shaper,
             default_style,

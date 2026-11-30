@@ -1731,7 +1731,15 @@ impl Renderer {
         color_fg: Color,
         window_pos: PixelPos<f32>,
     ) -> bool {
-        match self.settings.mode.as_ref().unwrap_or(&BoxDrawingMode::default()) {
+        // Android uses the bundled Nerd Font glyphs for box drawing. Native line
+        // synthesis can panic on less common box characters, and it does not
+        // match plain Neovim's rendering that users already know works.
+        #[cfg(target_os = "android")]
+        let mode = BoxDrawingMode::FontGlyph;
+        #[cfg(not(target_os = "android"))]
+        let mode = self.settings.mode.clone().unwrap_or_default();
+
+        match &mode {
             BoxDrawingMode::FontGlyph => false,
             BoxDrawingMode::Native => {
                 self.draw_box_glyph(box_char_text, canvas, dst, color_fg, window_pos)

@@ -82,9 +82,11 @@ cp -a ~/DemilVim/assets/data/nvim/lazy/. ~/.local/share/nvim/lazy/
 
 You can freely edit any Lua file, including dashboard ASCII art. DemilVim
 disables `lazy.nvim` change detection, so a half-written file cannot hot-reload
-plugins, stall the Termux server, or close the Android GUI. Changes apply on the
-next deliberate server restart. Run `:DemilConfigCheck` to validate all config
-files; syntax errors are reported without killing the server.
+plugins, stall the Termux server, or close the Android GUI. Android renders box
+characters from the bundled Nerd Font instead of Neovide's native line
+synthesis, so new `█ ╔ ╗ ╚ ╝ ═` art follows the same safe path as ordinary text.
+Changes apply on the next deliberate server restart. Run `:DemilConfigCheck` to
+validate all config files; syntax errors are reported without killing the server.
 
 To customize the dashboard header without touching plugin code, set
 `vim.g.demilvim_header` to any string in `~/.config/nvim/init.lua`:

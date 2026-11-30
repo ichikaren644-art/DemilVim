@@ -356,12 +356,16 @@ impl CachingShaper {
                     self.font_loader.load_font_for_character(style, fallback_character)
                 {
                     results.push((cluster.to_owned(), fallback_font));
+                } else if let Some(last_resort) = self.font_loader.get_or_load_last_resort() {
+                    results.push((cluster.to_owned(), last_resort));
+                } else if let Some(default_font) = self.font_loader.get_or_load(&FontKey::default())
+                {
+                    // Keep rendering even if the Last Resort asset failed to load.
+                    results.push((cluster.to_owned(), default_font));
                 } else {
-                    // Last Resort covers all of the unicode space so we will always have a fallback
-                    results.push((
-                        cluster.to_owned(),
-                        self.font_loader.get_or_load_last_resort().unwrap(),
-                    ));
+                    // No font can shape this cluster. Skip it instead of panicking
+                    // and blanking the whole editor surface.
+                    warn!("No font available for {fallback_character:?}; skipping glyph");
                 }
             }
         }
@@ -412,6 +416,7 @@ impl CachingShaper {
     pub fn shape(&mut self, word: Word<'_>, style: CoarseStyle) -> Vec<TextBlob> {
         let current_size = self.current_size();
         let glyph_width = self.font_base_dimensions().width;
+        let word_text = word.text;
 
         let mut resulting_blobs = Vec::new();
 
@@ -458,8 +463,10 @@ impl CachingShaper {
                 positions[i] = (*glyph_position).into();
             }
 
-            let blob = blob_builder.make();
-            resulting_blobs.push(blob.expect("Could not create textblob"));
+            match blob_builder.make() {
+                Some(blob) => resulting_blobs.push(blob),
+                None => warn!("Could not create textblob for {:?}", word_text),
+            }
         }
 
         resulting_blobs

@@ -20,9 +20,11 @@ to install. The shell installer cannot read FUSE-backed APK paths on device.
 
 ## Preview
 
-<video controls width="900" poster="https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/docs/media/demilvim-preview-poster.jpg">
-  <source src="https://github.com/ichikaren644-art/DemilVim/releases/download/v0.1.0/demilvim-preview.mp4" type="video/mp4">
-</video>
+<p align="center">
+  <a href="https://github.com/ichikaren644-art/DemilVim/releases/download/v0.1.0/demilvim-preview.mp4">
+    <img src="docs/images/demilvim-banner.png" width="900" alt="Watch DemilVim preview">
+  </a>
+</p>
 
 [Watch or download the preview from the v0.1.0 release](https://github.com/ichikaren644-art/DemilVim/releases/download/v0.1.0/demilvim-preview.mp4)
 

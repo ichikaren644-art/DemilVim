@@ -169,7 +169,7 @@ end
 
 local header = [[
 ╭────────────────────────────────╮
-│  DEMIL VIM OS  · TOUCH EDITION │
+│  DEMILVIM OS  ·  TOUCH EDITION │
 │  Termux-linked · no mouse      │
 ╰────────────────────────────────╯
 ]]
@@ -262,7 +262,7 @@ return {
         offsets = {
           {
             filetype = "snacks_dashboard",
-            text = "DEMIL VIM OS · TOUCH IDE",
+            text = "DEMILVIM OS · TOUCH IDE",
             highlight = "AndroidAccent",
             text_align = "center",
           },

@@ -19,6 +19,30 @@ Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/tag/v0.1.
   — the LazyVim-based config that turns a stock Neovim into DemilVim. The
   matching offline plugin bundle is in `assets/data/nvim/lazy`.
 
+### Install the config in Termux
+
+The APK already bundles this config. To make a plain Termux Neovim behave like
+DemilVim, clone the repo once and run the installer:
+
+```sh
+pkg install -y git neovim
+git clone https://github.com/ichikaren644-art/DemilVim.git ~/DemilVim
+bash ~/DemilVim/tools/install-demilvim-config.sh
+nvim
+```
+
+The default is add-only and will not overwrite existing files. Use
+`bash ~/DemilVim/tools/install-demilvim-config.sh --force` to replace them;
+it creates timestamped backups first. No network is needed after the clone.
+
+Equivalent manual copy-paste:
+
+```sh
+mkdir -p ~/.config/nvim ~/.local/share/nvim/lazy
+cp -a ~/DemilVim/assets/config/nvim/. ~/.config/nvim/
+cp -a ~/DemilVim/assets/data/nvim/lazy/. ~/.local/share/nvim/lazy/
+```
+
 This repository is in active Phase 1→11 development. Read the docs before
 changing build or runtime behavior:
 

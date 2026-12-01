@@ -6,6 +6,9 @@
 # supervised: if nvim exits, it is restarted automatically, so closing the GUI
 # never makes the next launch fail.
 set -euo pipefail
+# Timed-out RPC probes print shell job notices ("Killed") on some Termux
+# setups. They are diagnostic noise, not server failures.
+set +m
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 SERVER=${SERVER:-127.0.0.1:7777}
@@ -113,7 +116,7 @@ stop_ipc() {
 # strict timeout: an interactive prompt inside nvim can stall RPC indefinitely,
 # but that is not a reason to kill the user's session or start a second server.
 rpc_alive() {
-  timeout -k 1 2 nvim --server "$SERVER" --remote-expr '1' >/dev/null 2>&1
+  { timeout -k 1 2 nvim --server "$SERVER" --remote-expr '1' >/dev/null 2>&1; } 2>/dev/null
 }
 
 write_status() {
@@ -169,9 +172,9 @@ if [[ ${1:-} == --recover ]]; then
     exit 1
   fi
 
-  changed=$(timeout -k 1 3 nvim --clean -u NONE --server "$SERVER" \
+  changed=$( { timeout -k 1 3 nvim --clean -u NONE --server "$SERVER" \
     --remote-expr 'luaeval("vim.fn.json_encode({changed=#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo())})")' \
-    2>/dev/null | sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' | head -1 || true)
+    2>/dev/null; } 2>/dev/null | sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' | head -1 || true)
   if [ -z "$changed" ]; then
     if [ "${DEMILVIM_FORCE_RECOVER:-0}" != 1 ]; then
       echo "RPC is stalled; unsaved buffers cannot be verified safely" >&2

@@ -50,12 +50,12 @@ fi
 # A fresh Termux install may be missing the small set of binaries the supervisor
 # uses. Install only what is absent.
 missing=()
-for cmd in git nvim setsid flock pgrep timeout; do
+for cmd in git nvim python3 setsid flock pgrep timeout; do
   command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
   echo "Installing missing packages: ${missing[*]}"
-  pkg install -y git neovim util-linux procps coreutils >/dev/null
+  pkg install -y git neovim python3 util-linux procps coreutils >/dev/null
 fi
 
 # Existing clones may predate the autostart tools. Fast-forward when possible;

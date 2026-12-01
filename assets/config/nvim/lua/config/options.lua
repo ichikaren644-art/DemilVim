@@ -70,6 +70,7 @@ end
 -- Let the cursor sit one cell past the last character of a line.
 -- Keeps LazyVim's "block" value so visual-block editing still works.
 vim.opt.virtualedit:append("onemore")
+vim.opt.cursorline = false
 vim.api.nvim_create_autocmd("VimEnter", {
   callback = function()
     vim.opt.cursorline = false

@@ -70,6 +70,25 @@ The default is add-only and will not overwrite existing files. Use
 `bash ~/DemilVim/tools/install-demilvim-config.sh --force` to replace them;
 it creates timestamped backups first. No network is needed after the clone.
 
+### Keep the server on and auto-start it
+
+After cloning the repo, paste this once in Termux:
+
+```sh
+bash ~/DemilVim/tools/enable-demilvim-autostart.sh
+```
+
+It starts the supervised server immediately, installs an idempotent block in
+`~/.bashrc` and `~/.profile`, and prints the live status. The server stays up
+after Termux or DemilVim exits. The next Termux launch wakes it only if it is
+not already running, so opening Termux never starts a duplicate.
+
+Check it anytime with:
+
+```sh
+bash ~/DemilVim/start-termux-neovide.sh --status
+```
+
 Equivalent manual copy-paste:
 
 ```sh

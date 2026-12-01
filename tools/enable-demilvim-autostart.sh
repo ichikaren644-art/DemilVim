@@ -6,7 +6,8 @@
 #   2. starts the supervised server immediately,
 #   3. installs an idempotent block in ~/.bashrc and ~/.profile,
 #   4. installs a PATH-stable `demilvim-server` wrapper,
-#   5. prints the live runtime status.
+#   5. installs JetBrainsMono Nerd Font for Termux icons,
+#   6. prints the live runtime status.
 #
 # Pure Bash - no python3 dependency. The supervisor detaches with setsid/nohup
 # and restarts nvim automatically. Opening Termux again only triggers it.
@@ -56,6 +57,30 @@ done
 if [ "${#missing[@]}" -gt 0 ]; then
   echo "Installing missing packages: ${missing[*]}"
   pkg install -y git neovim python3 clang util-linux procps coreutils >/dev/null
+fi
+
+# The APK already bundles JetBrainsMono Nerd Font for the GUI. Install the same
+# family in Termux so the terminal and plain Neovim render icons too.
+NERD_FONT_PKG=ttf-jetbrains-mono-nerd
+NERD_FONT="$PREFIX/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"
+if ! dpkg -s "$NERD_FONT_PKG" >/dev/null 2>&1 || [ ! -f "$NERD_FONT" ]; then
+  echo "Installing $NERD_FONT_PKG for Termux icons"
+  pkg install -y "$NERD_FONT_PKG" >/dev/null
+fi
+if [ -f "$NERD_FONT" ]; then
+  mkdir -p "$HOME/.termux"
+  FONT_TARGET="$HOME/.termux/font.ttf"
+  CURRENT=$(readlink -f "$FONT_TARGET" 2>/dev/null || true)
+  if [ "$CURRENT" != "$NERD_FONT" ]; then
+    if [ -e "$FONT_TARGET" ] || [ -L "$FONT_TARGET" ]; then
+      if ! cmp -s "$FONT_TARGET" "$NERD_FONT" 2>/dev/null; then
+        cp -a "$FONT_TARGET" "$FONT_TARGET.demilvim-backup.$(date +%s)" 2>/dev/null || true
+      fi
+      rm -f "$FONT_TARGET"
+    fi
+    ln -s "$NERD_FONT" "$FONT_TARGET"
+    echo "Set Termux font to JetBrainsMono Nerd Font"
+  fi
 fi
 
 # Existing clones may predate the autostart tools. Fast-forward when possible;

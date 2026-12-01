@@ -19,7 +19,10 @@ for entry in \
   assets/config/nvim/init.lua \
   assets/config/nvim/lua/plugins/noice_cmdline.lua \
   assets/config/nvim/lua/plugins/android_theme_sync.lua \
-  assets/fonts/JetBrainsMonoNerdFont-Regular.ttf; do
+  assets/fonts/JetBrainsMonoNerdFont-Regular.ttf \
+  assets/fonts/JetBrainsMonoNerdFont-Bold.ttf \
+  assets/fonts/JetBrainsMonoNerdFont-Italic.ttf \
+  assets/fonts/JetBrainsMonoNerdFont-BoldItalic.ttf; do
   if unzip -l "$APK" "$entry" >/dev/null 2>&1; then
     echo "OK   $entry"
   else

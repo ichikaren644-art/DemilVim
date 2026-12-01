@@ -35,6 +35,8 @@ to install. The shell installer cannot read FUSE-backed APK paths on device.
 - Termux-hosted headless Neovim server at `127.0.0.1:7777`, with live wake and
   reconnect after an unexpected server exit.
 - Touch-first editor controls, virtual keyboard and physical keyboard hotplug.
+- Bundled JetBrainsMono Nerd Font (regular, bold, italic, bold-italic) so icons
+  and box drawing render correctly without system fonts.
 - Offline LazyVim bundle with Catppuccin Mocha default and persisted Android
   appearance settings.
 - Authenticated local IPC control plane for future approval-gated automation.
@@ -93,8 +95,11 @@ bash ~/DemilVim/tools/enable-demilvim-autostart.sh
 ```
 
 It starts the supervised server immediately, installs an idempotent block in
-`~/.bashrc` and `~/.profile`, adds a `demilvim-server` command to your PATH, and
-prints the live status. The server stays up after Termux or DemilVim exits. The
+`~/.bashrc` and `~/.profile`, adds a `demilvim-server` command to your PATH,
+installs JetBrainsMono Nerd Font for the Termux terminal, and prints the live
+status. If you already had a custom `~/.termux/font.ttf`, it is backed up with a
+timestamp before the Nerd Font symlink is installed. The server stays up after
+Termux or DemilVim exits. The
 next Termux launch wakes it only if it is not already running, so opening
 Termux never starts a duplicate. No package installation happens during app
 startup anymore.

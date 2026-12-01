@@ -72,21 +72,29 @@ it creates timestamped backups first. No network is needed after the clone.
 
 ### Keep the server on and auto-start it
 
-After cloning the repo, paste this once in Termux:
+Paste this once in Termux. It clones the repo if needed, then installs
+everything:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/tools/enable-demilvim-autostart.sh | bash
+```
+
+If you already cloned the repo, this also works:
 
 ```sh
 bash ~/DemilVim/tools/enable-demilvim-autostart.sh
 ```
 
 It starts the supervised server immediately, installs an idempotent block in
-`~/.bashrc` and `~/.profile`, and prints the live status. The server stays up
-after Termux or DemilVim exits. The next Termux launch wakes it only if it is
-not already running, so opening Termux never starts a duplicate.
+`~/.bashrc` and `~/.profile`, adds a `demilvim-server` command to your PATH, and
+prints the live status. The server stays up after Termux or DemilVim exits. The
+next Termux launch wakes it only if it is not already running, so opening
+Termux never starts a duplicate.
 
 Check it anytime with:
 
 ```sh
-bash ~/DemilVim/start-termux-neovide.sh --status
+demilvim-server --status
 ```
 
 Equivalent manual copy-paste:

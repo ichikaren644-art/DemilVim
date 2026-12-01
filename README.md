@@ -79,6 +79,12 @@ everything. The installer is pure Bash and does not need `python3`:
 curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/tools/enable-demilvim-autostart.sh | bash
 ```
 
+If GitHub raw serves an older cached copy, use the pinned installer instead:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/86fc67f22bf811f9f45e95d26a6892d11cfb5019/tools/enable-demilvim-autostart.sh | bash
+```
+
 If you already cloned the repo, this also works:
 
 ```sh

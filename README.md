@@ -82,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/tool
 If GitHub raw serves an older cached copy, use the pinned installer instead:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/4d0980eff5c3b30a5c7f10107bf2fdb332979ceb/tools/enable-demilvim-autostart.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/a633bdfc5f0a5ee7659466aea33d1f335beaba67/tools/enable-demilvim-autostart.sh | bash
 ```
 
 If you already cloned the repo, this also works:

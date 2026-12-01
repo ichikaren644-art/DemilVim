@@ -73,7 +73,8 @@ it creates timestamped backups first. No network is needed after the clone.
 ### Keep the server on and auto-start it
 
 Paste this once in Termux. It clones the repo if needed, then installs
-everything. The installer is pure Bash and does not need `python3`:
+everything. The installer itself is pure Bash; it installs `python3` and `clang`
+once for the supervised server:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/tools/enable-demilvim-autostart.sh | bash
@@ -95,7 +96,15 @@ It starts the supervised server immediately, installs an idempotent block in
 `~/.bashrc` and `~/.profile`, adds a `demilvim-server` command to your PATH, and
 prints the live status. The server stays up after Termux or DemilVim exits. The
 next Termux launch wakes it only if it is not already running, so opening
-Termux never starts a duplicate.
+Termux never starts a duplicate. No package installation happens during app
+startup anymore.
+
+For completely silent startup, enable **Allow external apps to send commands**
+in Termux preferences. Then DemilVim uses Termux `RUN_COMMAND` in the background
+and never brings Termux forward. If that setting is off, DemilVim has to open
+Termux once to start the server; the UI no longer shows startup toasts. After a
+full Android reboot, open Termux once (or use Termux:Boot if you have it) so the
+autostart block can bring the server back.
 
 Check it anytime with:
 

@@ -226,19 +226,16 @@ fn configure_termux_nvim_server(app: &winit::platform::android::activity::Androi
         Err(message) => android_log(&format!("bootstrap: Termux wake failed: {message}")),
     }
 
-    // If RUN_COMMAND is not permitted, open Termux's own Activity instead. Its
-    // interactive shell autostarts the supervised nvim server from .bashrc,
-    // so a single tap on DemilVim is enough even after a cold boot.
+    // If RUN_COMMAND is not permitted, open Termux's own Activity once. Its
+    // interactive shell autostarts the supervised server from .bashrc. With
+    // RUN_COMMAND granted, never steal the foreground: the wake is background
+    // and silent, which matches the tablet's startup behavior.
     let mut termux_launched = false;
     if !wake_available {
         match crate::android_server::launch_termux_activity(app) {
             Ok(()) => {
                 termux_launched = true;
                 android_log("bootstrap: launched Termux Activity to start the server");
-                crate::android_server::show_permission_hint(
-                    app,
-                    "Starting Termux server\u{2026}",
-                );
             }
             Err(message) => {
                 android_log(&format!("bootstrap: Termux Activity launch failed: {message}"));
@@ -246,13 +243,13 @@ fn configure_termux_nvim_server(app: &winit::platform::android::activity::Androi
         }
     }
 
-    // A cold Termux start can take much longer than the original 12s budget.
-    // Keep probing so the first reopen after a detach succeeds.
+    // Cold start should be fast now that the installer installs dependencies
+    // once. Keep a bounded probe for slow devices, but never show a toast: all
+    // diagnostics stay in logcat/server log so the UI stays silent.
     android_log(&format!(
-        "bootstrap: waiting up to 60s for Termux nvim at {default_address}"
+        "bootstrap: waiting up to 30s for Termux nvim at {default_address}"
     ));
-    let mut hint_shown = false;
-    for attempt in 0..240 {
+    for attempt in 0..120 {
         thread::sleep(Duration::from_millis(250));
         if reachable(&default_address) || file_address().is_some() {
             // Termux took the foreground to start nvim; return to DemilVim.
@@ -267,19 +264,6 @@ fn configure_termux_nvim_server(app: &winit::platform::android::activity::Androi
             }
             return;
         }
-        // RUN_COMMAND can be granted but still slow on the first start. After
-        // three seconds, fall back to Termux's own Activity as well.
-        if !termux_launched && attempt == 12 {
-            match crate::android_server::launch_termux_activity(app) {
-                Ok(()) => {
-                    termux_launched = true;
-                    android_log("bootstrap: launched Termux Activity after slow wake");
-                }
-                Err(message) => {
-                    android_log(&format!("bootstrap: Termux Activity launch failed: {message}"));
-                }
-            }
-        }
         if wake_available && attempt > 0 && attempt % 20 == 0 {
             match crate::android_server::wake_termux_server(app) {
                 Ok(()) => android_log("bootstrap: retried Termux nvim wake"),
@@ -288,19 +272,11 @@ fn configure_termux_nvim_server(app: &winit::platform::android::activity::Androi
                 }
             }
         }
-        if !hint_shown && attempt == 40 {
-            crate::android_server::show_permission_hint(
-                app,
-                "Starting Termux nvim server\u{2026}",
-            );
-            hint_shown = true;
-        }
     }
 
-    crate::android_server::show_permission_hint(
-        app,
-        "Termux nvim did not start; open Termux once to initialize it",
-    );
+    android_log(&format!(
+        "bootstrap: Termux nvim did not start within 30s at {default_address}"
+    ));
     if let Err(message) = &wake_result {
         android_log(&format!("bootstrap: wake timed out: {message}"));
     }

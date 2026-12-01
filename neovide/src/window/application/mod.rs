@@ -449,10 +449,6 @@ impl Application {
 
         {
             crate::android_log("android: Termux server lost; waking Termux for reconnect");
-            let _ = crate::window::with_android_app(|app| {
-                crate::android_server::show_permission_hint(app, "Restarting Termux server\u{2026}");
-            });
-
             let wake = crate::window::with_android_app(|app| {
                 crate::android_server::wake_termux_server(app)
             })
@@ -472,32 +468,14 @@ impl Application {
                 }
             }
 
+            // Silent reconnect: never show a toast. If RUN_COMMAND works, the
+            // server is restarted in the background without opening Termux.
             let started = Instant::now();
             let deadline = started + Duration::from_secs(20);
-            let mut fallback_attempted = false;
             while Instant::now() < deadline {
                 thread::sleep(Duration::from_millis(250));
                 if crate::android_server::termux_server_reachable(&address) {
                     break;
-                }
-                if !termux_launched
-                    && !fallback_attempted
-                    && started.elapsed() >= Duration::from_secs(3)
-                {
-                    // Three seconds without RUN_COMMAND: open Termux's own
-                    // Activity so its interactive shell restarts the server.
-                    fallback_attempted = true;
-                    if let Err(message) = crate::window::with_android_app(|app| {
-                        crate::android_server::launch_termux_activity(app)
-                    })
-                    .unwrap_or_else(|| Err("AndroidApp unavailable".to_string()))
-                    {
-                        crate::android_log(&format!(
-                            "android: Termux reconnect Activity retry failed: {message}"
-                        ));
-                    } else {
-                        termux_launched = true;
-                    }
                 }
             }
 

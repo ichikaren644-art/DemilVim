@@ -174,10 +174,8 @@ fi
 mkdir -p "$NEOVIDE_DIR"
 cd "$NEOVIDE_DIR"
 
-if ! command -v clang >/dev/null 2>&1; then
-  pkg install -y clang
-fi
-
+# Dependencies are installed once by enable-demilvim-autostart.sh. Never run
+# pkg here: a cold app launch must attach immediately, not wait on the network.
 CHILD_PID=""
 IPC_PID=""
 cleanup() {

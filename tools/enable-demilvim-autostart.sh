@@ -59,13 +59,31 @@ if [ "${#missing[@]}" -gt 0 ]; then
   pkg install -y git neovim python3 clang util-linux procps coreutils >/dev/null
 fi
 
-# The APK already bundles JetBrainsMono Nerd Font for the GUI. Install the same
-# family in Termux so the terminal and plain Neovim render icons too.
+# Existing clones may predate the autostart tools. Fast-forward when possible;
+# local edits are left alone with a warning.
+if [ -d "$ROOT/.git" ]; then
+  if git -C "$ROOT" fetch --quiet origin main 2>/dev/null \
+    && git -C "$ROOT" merge --ff-only --quiet origin/main 2>/dev/null; then
+    echo "Updated DemilVim repo at $ROOT"
+  else
+    echo "Warning: could not fast-forward $ROOT; continuing with existing files"
+  fi
+fi
+
+# The APK already bundles JetBrainsMono Nerd Font for the GUI. Use the Termux
+# package when available; otherwise fall back to the exact font bundled in the
+# repo, so devices with a smaller package repo still get icons.
 NERD_FONT_PKG=ttf-jetbrains-mono-nerd
 NERD_FONT="$PREFIX/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"
 if ! dpkg -s "$NERD_FONT_PKG" >/dev/null 2>&1 || [ ! -f "$NERD_FONT" ]; then
-  echo "Installing $NERD_FONT_PKG for Termux icons"
-  pkg install -y "$NERD_FONT_PKG" >/dev/null
+  if ! pkg install -y "$NERD_FONT_PKG" >/dev/null 2>&1; then
+    echo "$NERD_FONT_PKG is unavailable in this Termux repo; using bundled font"
+  fi
+fi
+if [ ! -f "$NERD_FONT" ] && [ -f "$ROOT/assets/fonts/JetBrainsMonoNerdFont-Regular.ttf" ]; then
+  mkdir -p "$PREFIX/share/fonts/TTF"
+  cp "$ROOT/assets/fonts/JetBrainsMonoNerdFont-Regular.ttf" "$NERD_FONT"
+  echo "Installed bundled JetBrainsMono Nerd Font into Termux"
 fi
 if [ -f "$NERD_FONT" ]; then
   mkdir -p "$HOME/.termux"
@@ -80,17 +98,6 @@ if [ -f "$NERD_FONT" ]; then
     fi
     ln -s "$NERD_FONT" "$FONT_TARGET"
     echo "Set Termux font to JetBrainsMono Nerd Font"
-  fi
-fi
-
-# Existing clones may predate the autostart tools. Fast-forward when possible;
-# local edits are left alone with a warning.
-if [ -d "$ROOT/.git" ]; then
-  if git -C "$ROOT" fetch --quiet origin main 2>/dev/null \
-    && git -C "$ROOT" merge --ff-only --quiet origin/main 2>/dev/null; then
-    echo "Updated DemilVim repo at $ROOT"
-  else
-    echo "Warning: could not fast-forward $ROOT; continuing with existing files"
   fi
 fi
 

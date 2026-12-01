@@ -10,14 +10,46 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 SERVER=${SERVER:-127.0.0.1:7777}
 NEOVIDE_DIR=${NEOVIDE_DIR:-$HOME}
-ASSET_CONFIG=${NEOVIDE_CONFIG_SOURCE:-$HOME/neovide-android/assets/config/nvim}
+
+# The clone may be called DemilVim, neovide-android or neovide. Find its config
+# instead of assuming one checkout name.
+ASSET_CONFIG=${NEOVIDE_CONFIG_SOURCE:-}
+if [ -z "$ASSET_CONFIG" ] || [ ! -d "$ASSET_CONFIG" ]; then
+  ASSET_CONFIG=""
+  for candidate in \
+    "$SCRIPT_DIR/assets/config/nvim" \
+    "$HOME/neovide-android/assets/config/nvim" \
+    "$HOME/DemilVim/assets/config/nvim" \
+    "$HOME/neovide/assets/config/nvim"; do
+    if [ -d "$candidate" ]; then
+      ASSET_CONFIG=$candidate
+      break
+    fi
+  done
+fi
 TERMUX_CONFIG=${NEOVIDE_TERMUX_CONFIG:-$HOME/.config/nvim}
-SERVER_FILE=${SERVER_FILE:-/sdcard/Download/neovide-server.txt}
-STATUS_FILE=${STATUS_FILE:-/sdcard/Download/neovide-runtime.json}
+
+# Android may deny Termux write access to /sdcard/Download. Probe once and keep
+# all runtime files in a Termux-private directory when shared storage is not
+# writable. The GUI always tries the fixed 127.0.0.1:7777 address first, so it
+# does not depend on the server file.
+STATE_DIR=${NEOVIDE_STATE_DIR:-}
+if [ -z "$STATE_DIR" ]; then
+  if mkdir -p /sdcard/Download 2>/dev/null \
+    && touch /sdcard/Download/.demilvim-write-test 2>/dev/null; then
+    rm -f /sdcard/Download/.demilvim-write-test
+    STATE_DIR=/sdcard/Download
+  else
+    STATE_DIR=$HOME/.demilvim
+  fi
+fi
+mkdir -p "$STATE_DIR"
+SERVER_FILE=${SERVER_FILE:-$STATE_DIR/neovide-server.txt}
+STATUS_FILE=${STATUS_FILE:-$STATE_DIR/neovide-runtime.json}
 LOCK_FILE=${LOCK_FILE:-$HOME/.neovide-server.lock}
-LOG_FILE=${LOG_FILE:-/sdcard/Download/termux-nvim-server.log}
+LOG_FILE=${LOG_FILE:-$STATE_DIR/termux-nvim-server.log}
 IPC_SCRIPT=${IPC_SCRIPT:-$SCRIPT_DIR/tools/demilvim_ipc.py}
-IPC_TOKEN_FILE=${IPC_TOKEN_FILE:-/sdcard/Download/demilvim-ipc.json}
+IPC_TOKEN_FILE=${IPC_TOKEN_FILE:-$STATE_DIR/demilvim-ipc.json}
 IPC_SOCKET_NAME=${IPC_SOCKET_NAME:-demilvim.ipc}
 STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RESTARTS=0
@@ -198,7 +230,8 @@ on_signal() {
 trap cleanup EXIT
 trap on_signal INT TERM
 
-mkdir -p "$(dirname "$SERVER_FILE")" "$(dirname "$STATUS_FILE")" "$(dirname "$LOG_FILE")"
+mkdir -p "$(dirname "$SERVER_FILE")" "$(dirname "$STATUS_FILE")" \
+  "$(dirname "$LOG_FILE")" "$(dirname "$IPC_TOKEN_FILE")"
 printf '%s\n' "$SERVER" > "$SERVER_FILE"
 write_status starting ""
 start_ipc

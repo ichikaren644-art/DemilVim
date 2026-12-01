@@ -97,9 +97,12 @@ bash ~/DemilVim/tools/enable-demilvim-autostart.sh
 It starts the supervised server immediately, installs an idempotent block in
 `~/.bashrc` and `~/.profile`, adds a `demilvim-server` command to your PATH,
 installs JetBrainsMono Nerd Font for the Termux terminal, and prints the live
-status. If you already had a custom `~/.termux/font.ttf`, it is backed up with a
-timestamp before the Nerd Font symlink is installed. The server stays up after
-Termux or DemilVim exits. The
+status. If the Nerd Font package is unavailable in your Termux repo, the font
+bundled in this repo is installed instead. If you already had a custom
+`~/.termux/font.ttf`, it is backed up with a timestamp before the Nerd Font
+symlink is installed. Runtime logs/status move to `~/.demilvim` automatically
+when Android denies Termux write access to `/sdcard/Download`. The server stays
+up after Termux or DemilVim exits. The
 next Termux launch wakes it only if it is not already running, so opening
 Termux never starts a duplicate. No package installation happens during app
 startup anymore.

@@ -185,6 +185,8 @@ pub enum UserEvent {
     AndroidSelection(bool),
     #[cfg(target_os = "android")]
     AndroidTheme(AndroidThemeColors),
+    #[cfg(target_os = "android")]
+    AndroidThemeName(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

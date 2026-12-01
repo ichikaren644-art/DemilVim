@@ -597,6 +597,25 @@ fn android_setting_rows(
 }
 
 #[cfg(target_os = "android")]
+fn android_sync_theme_name(name: &str) {
+    let normalized = match name {
+        "catppuccin" => "catppuccin-mocha",
+        "tokyonight-moon" | "tokyonight-night" => "tokyonight",
+        other => other,
+    };
+    if let Some(index) = ANDROID_THEME_OPTIONS
+        .iter()
+        .position(|(_, id)| *id == normalized)
+    {
+        ANDROID_SETTING_THEME.set(index);
+        crate::android_log(&format!(
+            "android: theme panel synced to {}",
+            ANDROID_THEME_OPTIONS[index].0
+        ));
+    }
+}
+
+#[cfg(target_os = "android")]
 fn android_settings_buttons(size: winit::dpi::PhysicalSize<u32>) -> Vec<AndroidSettingButton> {
     let (x, y, width, _) = android_settings_rect(size);
     let margin = 18.0;
@@ -1672,6 +1691,11 @@ impl WinitWindowWrapper {
         }
     }
 
+    #[cfg(target_os = "android")]
+    pub fn sync_android_theme_name(&self, name: &str) {
+        android_sync_theme_name(name);
+    }
+
     fn report_startup_error(&self, proxy: &EventLoopProxy<EventPayload>, message: String) {
         self.runtime_tracker.quit_with_code(1, &message);
         let _ = proxy.send_event(EventPayload::all(UserEvent::NeovimLaunchError { message }));
@@ -2221,10 +2245,26 @@ impl WinitWindowWrapper {
                         android_consume_touch(touch.id);
                         ANDROID_PRESSED_KEY.set(Some(button.label));
                         let action = button.action;
+                        let opening_settings = matches!(action, AndroidVirtualKey::Settings)
+                            && !ANDROID_SETTINGS_VISIBLE.get();
                         if let Some(input) = android_press_key(&button) {
                             crate::android_log(&format!("android: virtual key {:?}", input));
                             android_start_key_repeat(touch.id, action, &input);
                             send_ui(SerialCommand::Keyboard(input), &route.window.neovim_handler);
+                        }
+                        if opening_settings {
+                            // Re-read the live server's colors_name. The panel can be
+                            // opened after a reconnect, when no ColorScheme event fired.
+                            send_ui(
+                                ParallelCommand::ExecLua {
+                                    code: "local ok = pcall(dofile, vim.fn.stdpath('config') .. \
+                                           '/lua/plugins/android_theme_sync.lua'); \
+                                           if ok and _G.DemilVimThemeSync then \
+                                           _G.DemilVimThemeSync.notify() end"
+                                        .to_string(),
+                                },
+                                &route.window.neovim_handler,
+                            );
                         }
                         route.window.winit_window.request_redraw();
                         return None;

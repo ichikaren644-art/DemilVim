@@ -461,6 +461,11 @@ impl Handler for NeovimHandler {
                 let _ = self.proxy.lock().unwrap().send_event(EventPayload::all(
                     UserEvent::AndroidTheme(theme),
                 ));
+                if let Some(name) = theme_value(&arguments, "name").and_then(Value::as_str) {
+                    let _ = self.proxy.lock().unwrap().send_event(EventPayload::all(
+                        UserEvent::AndroidThemeName(name.to_string()),
+                    ));
+                }
             }
             #[cfg(windows)]
             "neovide.register_right_click" => {

@@ -41,6 +41,7 @@ function M.notify()
   local accent_alt = color("AndroidSky", "fg", color("AndroidMint", "fg", "#72e6c3"))
 
   vim.rpcnotify(id, "neovide.android_theme", {
+    name = vim.g.colors_name or "",
     background = bg,
     foreground = fg,
     float = float,

@@ -988,6 +988,11 @@ impl ApplicationHandler<EventPayload> for Application {
                 }
                 self.mark_should_render_all();
             }
+            #[cfg(target_os = "android")]
+            UserEvent::AndroidThemeName(name) => {
+                self.window_wrapper.sync_android_theme_name(&name);
+                self.mark_should_render_all();
+            }
             UserEvent::AndroidSelection(visible) => {
                 crate::window::set_android_selection_visible(visible);
                 self.mark_should_render_all();

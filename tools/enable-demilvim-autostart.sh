@@ -47,6 +47,28 @@ if [ ! -f "$ROOT/start-termux-neovide.sh" ]; then
   exit 1
 fi
 
+# A fresh Termux install may be missing the small set of binaries the supervisor
+# uses. Install only what is absent.
+missing=()
+for cmd in git nvim setsid flock pgrep timeout; do
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "Installing missing packages: ${missing[*]}"
+  pkg install -y git neovim util-linux procps coreutils >/dev/null
+fi
+
+# Existing clones may predate the autostart tools. Fast-forward when possible;
+# local edits are left alone with a warning.
+if [ -d "$ROOT/.git" ]; then
+  if git -C "$ROOT" fetch --quiet origin main 2>/dev/null \
+    && git -C "$ROOT" merge --ff-only --quiet origin/main 2>/dev/null; then
+    echo "Updated DemilVim repo at $ROOT"
+  else
+    echo "Warning: could not fast-forward $ROOT; continuing with existing files"
+  fi
+fi
+
 START='# >>> demilvim-autostart >>>'
 END='# <<< demilvim-autostart <<<'
 LEGACY_START='# --- Neovide server autostart ---'
@@ -132,8 +154,9 @@ echo "Installed DemilVim autostart in $BASHRC and $PROFILE"
 echo "Installed command: $PREFIX/bin/demilvim-server"
 
 # The default invocation spawns one detached supervisor and returns. If a
-# server is already healthy it only reports status.
-bash "$ROOT/start-termux-neovide.sh" >/dev/null 2>&1 || true
+# server is already healthy it only reports status. Keep its output so a failed
+# start is visible instead of leaving a stale "unknown" status.
+START_OUTPUT=$(bash "$ROOT/start-termux-neovide.sh" 2>&1 || true)
 
 STATUS="$ROOT/start-termux-neovide.sh"
 for _ in $(seq 1 20); do
@@ -143,6 +166,13 @@ for _ in $(seq 1 20); do
   fi
   sleep 0.5
 done
+
+if ! grep -q '"state":"running"' <<<"$STATE"; then
+  echo "DemilVim server did not become healthy" >&2
+  echo "$START_OUTPUT" >&2
+  echo "Status: $STATE" >&2
+  exit 1
+fi
 
 echo "DemilVim server status:"
 echo "$STATE"

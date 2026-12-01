@@ -120,6 +120,20 @@ Check it anytime with:
 demilvim-server --status
 ```
 
+If the status says `"state":"stalled"`, the server process is alive but Neovim
+is not answering RPC. Recover safely with:
+
+```sh
+demilvim-server --recover
+```
+
+This refuses to restart while any buffer has unsaved changes. If RPC is too
+stalled to check buffers, save your work in Termux first, then run:
+
+```sh
+DEMILVIM_FORCE_RECOVER=1 demilvim-server --recover
+```
+
 Equivalent manual copy-paste:
 
 ```sh

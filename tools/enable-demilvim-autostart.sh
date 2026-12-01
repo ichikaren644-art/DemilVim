@@ -70,6 +70,25 @@ if [ -d "$ROOT/.git" ]; then
   fi
 fi
 
+# Old phone clones can contain a broken colorscheme.lua that stalls the server.
+# Replace the managed Lua config once, keeping a timestamped backup. Plugins are
+# added but never overwritten.
+CONFIG_DST=${NEOVIM_CONFIG:-$HOME/.config/nvim}
+if [ -d "$ROOT/assets/config/nvim" ]; then
+  STAMP=$(date +%Y%m%d%H%M%S)
+  if [ -d "$CONFIG_DST" ]; then
+    cp -a "$CONFIG_DST" "$CONFIG_DST.demilvim-backup.$STAMP"
+    echo "Backed up old Neovim config to $CONFIG_DST.demilvim-backup.$STAMP"
+  fi
+  mkdir -p "$CONFIG_DST"
+  cp -a "$ROOT/assets/config/nvim/." "$CONFIG_DST/"
+  echo "Synced DemilVim Lua config from $ROOT"
+fi
+if [ -d "$ROOT/assets/data/nvim/lazy" ]; then
+  mkdir -p "$HOME/.local/share/nvim/lazy"
+  cp -an "$ROOT/assets/data/nvim/lazy/." "$HOME/.local/share/nvim/lazy/" 2>/dev/null || true
+fi
+
 # The APK already bundles JetBrainsMono Nerd Font for the GUI. Use the Termux
 # package when available; otherwise fall back to the exact font bundled in the
 # repo, so devices with a smaller package repo still get icons.

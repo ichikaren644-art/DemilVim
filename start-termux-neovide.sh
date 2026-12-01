@@ -154,6 +154,56 @@ if [[ ${1:-} == --status ]]; then
   exit 0
 fi
 
+# Safe recovery from a stalled RPC. Refuse to kill nvim while any buffer has
+# unsaved changes. If RPC is too stalled to count buffers, require an explicit
+# DEMILVIM_FORCE_RECOVER=1 after the user has saved their work.
+if [[ ${1:-} == --recover ]]; then
+  if rpc_alive; then
+    report_live_server
+    exit 0
+  fi
+
+  local_pid=$(server_pid)
+  if [ -z "$local_pid" ]; then
+    echo "No nvim server process is running at $SERVER" >&2
+    exit 1
+  fi
+
+  changed=$(timeout -k 1 3 nvim --clean -u NONE --server "$SERVER" \
+    --remote-expr 'luaeval("vim.fn.json_encode({changed=#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo())})")' \
+    2>/dev/null | sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' | head -1 || true)
+  if [ -z "$changed" ]; then
+    if [ "${DEMILVIM_FORCE_RECOVER:-0}" != 1 ]; then
+      echo "RPC is stalled; unsaved buffers cannot be verified safely" >&2
+      echo "Save any work in Termux, then run:" >&2
+      echo "  DEMILVIM_FORCE_RECOVER=1 demilvim-server --recover" >&2
+      exit 2
+    fi
+    changed=0
+  fi
+  if [ "$changed" -gt 0 ]; then
+    echo "Refusing to restart: $changed modified buffer(s) need saving" >&2
+    exit 3
+  fi
+
+  echo "No modified buffers; restarting stalled nvim at $SERVER"
+  kill "$local_pid" 2>/dev/null || true
+  if [ -z "$(supervisor_pid)" ]; then
+    setsid nohup env NEOVIDE_SUPERVISOR=1 bash "$0" \
+      >>"$LOG_FILE" 2>&1 </dev/null &
+  fi
+  for _ in $(seq 1 120); do
+    if rpc_alive; then
+      write_status running "$(server_pid)" "$(supervisor_pid)" true
+      echo "DemilVim server recovered at $SERVER"
+      exit 0
+    fi
+    sleep 0.25
+  done
+  echo "Recovery timed out; check $LOG_FILE" >&2
+  exit 4
+fi
+
 # Default: add missing managed files but never overwrite user edits. An explicit
 # NEOVIDE_SYNC_CONFIG=force creates a timestamped backup before overwriting.
 sync_config() {

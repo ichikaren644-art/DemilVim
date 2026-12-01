@@ -73,7 +73,7 @@ it creates timestamped backups first. No network is needed after the clone.
 ### Keep the server on and auto-start it
 
 Paste this once in Termux. It clones the repo if needed, then installs
-everything:
+everything. The installer is pure Bash and does not need `python3`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ichikaren644-art/DemilVim/main/tools/enable-demilvim-autostart.sh | bash

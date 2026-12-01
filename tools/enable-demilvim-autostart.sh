@@ -8,8 +8,8 @@
 #   4. installs a PATH-stable `demilvim-server` wrapper,
 #   5. prints the live runtime status.
 #
-# The supervisor detaches with setsid/nohup and restarts nvim automatically.
-# Opening Termux again only triggers it; it never starts a duplicate server.
+# Pure Bash - no python3 dependency. The supervisor detaches with setsid/nohup
+# and restarts nvim automatically. Opening Termux again only triggers it.
 set -euo pipefail
 
 PREFIX=${PREFIX:-/data/data/com.termux/files/usr}
@@ -47,18 +47,14 @@ if [ ! -f "$ROOT/start-termux-neovide.sh" ]; then
   exit 1
 fi
 
-python3 - "$BASHRC" "$PROFILE" "$ROOT" "$SERVER" <<'PY'
-import pathlib
-import sys
+START='# >>> demilvim-autostart >>>'
+END='# <<< demilvim-autostart <<<'
+LEGACY_START='# --- Neovide server autostart ---'
+LEGACY_END='unset -f _neovide_autostart'
 
-bashrc, profile, root, server = sys.argv[1:5]
-
-start = "# >>> demilvim-autostart >>>"
-end = "# <<< demilvim-autostart <<<"
-legacy_start = "# --- Neovide server autostart ---"
-legacy_end = "unset -f _neovide_autostart"
-
-block = """# >>> demilvim-autostart >>>
+BLOCK_FILE=$(mktemp)
+cat > "$BLOCK_FILE" <<'EOF'
+# >>> demilvim-autostart >>>
 # Termux hosts the real nvim that DemilVim attaches to. The supervisor
 # detaches and restarts nvim on its own; this shell only wakes it if Android
 # killed Termux. The RPC check uses a timeout so a stalled server cannot hang
@@ -85,40 +81,44 @@ _demilvim_autostart() {
 _demilvim_autostart
 unset -f _demilvim_autostart
 # <<< demilvim-autostart <<<
-""".replace("__ROOT__", root).replace("__SERVER__", server)
+EOF
+sed -i "s|__ROOT__|$ROOT|g; s|__SERVER__|$SERVER|g" "$BLOCK_FILE"
 
+install_block() {
+  local target=$1
+  local tmp="${target}.demilvim.tmp.$$"
 
-def install(path: str) -> None:
-    target = pathlib.Path(path)
-    text = target.read_text() if target.exists() else ""
+  if [ -f "$target" ]; then
+    awk -v s="$START" -v e="$END" -v ls="$LEGACY_START" -v le="$LEGACY_END" '
+      BEGIN { mode = "" }
+      $0 == s { mode = "new"; next }
+      $0 == ls { mode = "legacy"; next }
+      mode == "new" {
+        if ($0 == e) mode = ""
+        next
+      }
+      mode == "legacy" {
+        if ($0 == le) mode = ""
+        next
+      }
+      { print }
+    ' "$target" > "$tmp"
+  else
+    : > "$tmp"
+  fi
 
-    lines = text.splitlines()
-    kept = []
-    i = 0
-    while i < len(lines):
-        stripped = lines[i].strip()
-        if stripped == start:
-            while i < len(lines) and lines[i].strip() != end:
-                i += 1
-            if i < len(lines):
-                i += 1
-            continue
-        if stripped == legacy_start:
-            while i < len(lines) and lines[i].strip() != legacy_end:
-                i += 1
-            if i < len(lines):
-                i += 1
-            continue
-        kept.append(lines[i])
-        i += 1
+  if [ -s "$tmp" ] && [ "$(tail -c 1 "$tmp" | wc -l)" -eq 0 ]; then
+    printf '\n' >> "$tmp"
+  fi
+  cat "$tmp" > "$target"
+  printf '\n' >> "$target"
+  cat "$BLOCK_FILE" >> "$target"
+  rm -f "$tmp"
+}
 
-    cleaned = "\n".join(kept).rstrip()
-    target.write_text((cleaned + "\n\n" if cleaned else "") + block)
-
-
-install(bashrc)
-install(profile)
-PY
+install_block "$BASHRC"
+install_block "$PROFILE"
+rm -f "$BLOCK_FILE"
 
 mkdir -p "$PREFIX/bin"
 cat > "$PREFIX/bin/demilvim-server" <<EOF

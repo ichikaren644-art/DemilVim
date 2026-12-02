@@ -236,3 +236,30 @@ Termux, and DemilVim attaches to its supervised headless Neovim server at
 server is absent, then return to the IDE. Do not bundle a Termux prefix into the
 APK or start an app-private nvim server; that experiment caused blank-screen
 starts and was rolled back.
+
+## OpenCode (optional)
+
+If you want the in-session AI agent experience inside Termux, install OpenCode:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/opencode-integrated/opencode/main/install.sh | bash
+```
+
+Or via Termux pkg:
+
+```sh
+pkg install opencode
+```
+
+OpenCode provides a chat-style terminal agent (like the one powering this session)
+that can read files, run commands, and edit code via MCP servers. It does not
+affect DemilVim's core behavior — it's a separate agent framework you can run
+inside or alongside Termux.
+
+You can also pip install the Python client:
+
+```sh
+pip install opencode-cli
+```
+
+See https://github.com/opencode-integrated/opencode for full setup.

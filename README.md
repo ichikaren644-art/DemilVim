@@ -242,3 +242,30 @@ starts and was rolled back.
 ```sh
 curl -fsSL https://opencode.ai/v2/install | bash
 ```
+
+## Screen scale for phones
+
+To fit the editor viewport on smaller phone screens, DemilVim now supports a
+screen scale setting that adjusts the `neovide_scale_factor`. Three options are
+available:
+
+```sh
+:DemilConfigCheck   "validates syntax without killing the server"
+```
+
+- **compact** (0.85) — more content fits on the vertical screen
+- **normal** (1.0) — default, unchanged UI size
+- **full** (1.25) — larger UI elements, less content visible
+
+The setting is stored in `~/.local/share/nvim/demilvim/appearance.json` and
+survives server restarts. Change it interactively with:
+
+```lua
+appearance.set_screen_scale("compact")   -- or "normal" / "full"
+```
+
+Or via the `:DemilConfigCheck` command which reports any config errors.
+
+The default for new installs is **normal** (1.0). If you previously installed
+without this option, your `appearance.json` will default to "normal" on the next
+server recover.

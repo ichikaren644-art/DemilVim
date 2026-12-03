@@ -47,6 +47,12 @@ local MOTION = {
   silky = { animation = 0.30, trail = 1.6 },
 }
 
+local SCREEN_SCALE = {
+  compact = 0.85,
+  normal = 1.0,
+  full = 1.25,
+}
+
 local function normalize(raw)
   if type(raw) ~= "table" then
     return nil
@@ -63,6 +69,9 @@ local function normalize(raw)
   end
   if MOTION[raw.motion] then
     state.motion = raw.motion
+  end
+  if SCREEN_SCALE[raw.screen_scale] then
+    state.screen_scale = raw.screen_scale
   end
   if vim.tbl_isempty(state) then
     return nil
@@ -92,6 +101,7 @@ function M.save(raw)
     cursor = state.cursor or "auto",
     vfx = state.vfx or "off",
     motion = state.motion or "smooth",
+    screen_scale = state.screen_scale or "normal",
   }
   vim.fn.mkdir(vim.fn.fnamemodify(STATE_PATH, ":h"), "p")
   local handle = assert(io.open(STATE_PATH, "w"))
@@ -114,6 +124,7 @@ function M.current()
   state.cursor = vim.g.demilvim_appearance_cursor or state.cursor or "auto"
   state.vfx = vim.g.demilvim_appearance_vfx or state.vfx or "off"
   state.motion = vim.g.demilvim_appearance_motion or state.motion or "smooth"
+  state.screen_scale = vim.g.demilvim_appearance_screen_scale or state.screen_scale or "normal"
   return state
 end
 
@@ -150,6 +161,14 @@ function M.set_motion(id)
   end
 end
 
+function M.set_screen_scale(id)
+  local scale = SCREEN_SCALE[id]
+  if scale then
+    vim.g.neovide_scale_factor = scale
+    vim.g.demilvim_appearance_screen_scale = id
+  end
+end
+
 function M.apply_runtime(state)
   if not state then
     return
@@ -162,6 +181,9 @@ function M.apply_runtime(state)
   end
   if state.motion and MOTION[state.motion] then
     M.set_motion(state.motion)
+  end
+  if state.screen_scale and SCREEN_SCALE[state.screen_scale] then
+    M.set_screen_scale(state.screen_scale)
   end
 end
 

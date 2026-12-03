@@ -91,7 +91,7 @@ assets.
 The installed APK can be compared with:
 
 ```sh
-pm path dev.neovide.android | sed 's/^package://' | xargs sha256sum
+pm path dev.neovide.mvp | sed 's/^package://' | xargs sha256sum
 ```
 
 ## Install

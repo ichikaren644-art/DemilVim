@@ -31,7 +31,7 @@ not a 120/144 Hz certification and does not replace the full renderer benchmark.
 | Frame time p50/p95/p99 | Skia frame instrumentation | <= 8.3 ms at 120 Hz | preliminary GLES sample below |
 | Input-to-paint latency | high-speed capture or instrumented touch trace | < 30 ms | not measured |
 | Scroll smoothness | dropped-frame counter over 10 s swipe | 0 sustained drops | not measured |
-| RSS / PSS | `dumpsys meminfo dev.neovide.android` | documented baseline | not measured |
+| RSS / PSS | `dumpsys meminfo dev.neovide.mvp` | documented baseline | not measured |
 | CPU while idle | `top -H` over 60 s | documented baseline | not measured |
 | Battery drain | Battery Historian over 30 min | documented baseline | not measured |
 | C++ compile time | `time clang++ ...` | documented baseline | not measured |

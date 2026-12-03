@@ -95,7 +95,7 @@ Registered methods:
 | `opencode.project`, `opencode.session.create`, `opencode.prompt`, `opencode.diff`, `opencode.permission.requests`, `opencode.permission.reply`, `opencode.config`, `opencode.providers` | implemented through `tools/opencode_bridge.py` |
 | `shutdown` | returns `NOT_IMPLEMENTED` (supervisor owns shutdown) |
 
-The allowlist is the Termux UID plus the UID of `dev.neovide.android`, resolved
+The allowlist is the Termux UID plus the UID of `dev.neovide.mvp`, resolved
 at supervisor startup. On AF_UNIX connections, `SO_PEERCRED` is checked before
 any frame is read. On TCP connections, transport identity is unavailable, so
 the rotating token and loopback-only bind are the only boundary. Frames larger

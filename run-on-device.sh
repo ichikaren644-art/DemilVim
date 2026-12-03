@@ -3,7 +3,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
-PKG=dev.neovide.android
+PKG=dev.neovide.mvp
 ACTIVITY=$PKG/android.app.NativeActivity
 LOGDIR=/sdcard/Download
 APK=${APK:-$LOGDIR/neovide-install.apk}

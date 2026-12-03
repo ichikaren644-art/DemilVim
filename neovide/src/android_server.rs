@@ -198,6 +198,41 @@ pub fn termux_server_reachable(address: &str) -> bool {
         })
 }
 
+/// A listening socket is not enough: a stalled nvim still accepts TCP but
+/// cannot answer RPC. Use the supervisor's published status when available so
+/// the GUI never attaches to a dead server and freezes on a blank screen.
+pub fn termux_server_ready(address: &str) -> bool {
+    if !termux_server_reachable(address) {
+        return false;
+    }
+
+    const STATUS_PATH: &str = "/sdcard/Download/neovide-runtime.json";
+    let Ok(raw) = std::fs::read_to_string(STATUS_PATH) else {
+        // No readable status file means no extra evidence; keep the old probe.
+        return true;
+    };
+    let Ok(status) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return true;
+    };
+
+    let server_matches = status
+        .get("server")
+        .and_then(|value| value.as_str())
+        .map(|server| server == address)
+        .unwrap_or(true);
+    let running = status
+        .get("state")
+        .and_then(|value| value.as_str())
+        .map(|state| state == "running")
+        .unwrap_or(true);
+    let rpc = status
+        .get("rpc")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(true);
+
+    server_matches && running && rpc
+}
+
 /// Bring Termux's launcher Activity forward when RUN_COMMAND is unavailable.
 /// Its `.bashrc` starts the supervised nvim server, so this needs no special
 /// permission and works even on a cold device boot.

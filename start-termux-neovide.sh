@@ -172,9 +172,14 @@ if [[ ${1:-} == --recover ]]; then
     exit 1
   fi
 
-  changed=$( { timeout -k 1 3 nvim --clean -u NONE --server "$SERVER" \
+  # Write to a file, not to a command-substitution pipe: a stalled RPC client
+  # can leave a child holding the pipe open even after timeout kills nvim.
+  probe_file=$(mktemp) || probe_file="$STATE_DIR/.demilvim-changed-probe"
+  timeout -k 1 4 nvim --clean -u NONE --server "$SERVER" \
     --remote-expr 'luaeval("vim.fn.json_encode({changed=#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo())})")' \
-    2>/dev/null; } 2>/dev/null | sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' | head -1 || true)
+    >"$probe_file" 2>/dev/null || true
+  changed=$(sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' "$probe_file" | head -1 || true)
+  rm -f "$probe_file"
   if [ -z "$changed" ]; then
     if [ "${DEMILVIM_FORCE_RECOVER:-0}" != 1 ]; then
       echo "RPC is stalled; unsaved buffers cannot be verified safely" >&2
@@ -300,6 +305,7 @@ while true; do
   nvim --headless --listen "$SERVER" "$@" &
   CHILD_PID=$!
 
+  rpc_failures=0
   while kill -0 "$CHILD_PID" 2>/dev/null; do
     if [ -f "$IPC_SCRIPT" ] && { [ -z "$IPC_PID" ] || ! kill -0 "$IPC_PID" 2>/dev/null; }; then
       start_ipc
@@ -308,9 +314,26 @@ while true; do
     # file still reflects the live process instead of a stale snapshot.
     write_status stalled "$CHILD_PID" "$$" false
     if rpc_alive; then
+      rpc_failures=0
       write_status running "$CHILD_PID" "$$" true
       if [ $(( $(date +%s) - LAST_START )) -ge 30 ]; then
         BACKOFF=1
+      fi
+    else
+      rpc_failures=$((rpc_failures + 1))
+      if [ "$rpc_failures" -ge 2 ]; then
+        probe_file=$(mktemp) || probe_file="$STATE_DIR/.demilvim-changed-probe"
+        timeout -k 1 4 nvim --clean -u NONE --server "$SERVER"           --remote-expr 'luaeval("vim.fn.json_encode({changed=#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo())})")'           >"$probe_file" 2>/dev/null || true
+        changed=$(sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' "$probe_file" | head -1 || true)
+        rm -f "$probe_file"
+        if [ "$changed" = "0" ]; then
+          echo "Watchdog: RPC stalled with no modified buffers; restarting nvim at $SERVER"
+          kill "$CHILD_PID" 2>/dev/null || true
+          sleep 1
+          kill -9 "$CHILD_PID" 2>/dev/null || true
+          break
+        fi
+        echo "Watchdog: RPC stalled but unsaved buffers cannot be safely discarded"
       fi
     fi
     sleep 5

@@ -150,6 +150,7 @@ fn main() -> ExitCode {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 pub extern "C" fn android_main(app: winit::platform::android::activity::AndroidApp) {
+    android_log("android: android_main entered");
     bootstrap_android(&app);
     window::set_android_app(app);
     if let Err(error) = crate::android_window::register_keyboard_helper() {
@@ -157,7 +158,8 @@ pub extern "C" fn android_main(app: winit::platform::android::activity::AndroidA
             "android: keyboard helper registration failed: {error}"
         ));
     }
-    let _ = app_main();
+    let code = app_main();
+    android_log(&format!("android: app_main exited: {code:?}"));
 }
 
 /// Always use a Neovim instance started from Termux. Its socket cannot live in
@@ -171,7 +173,7 @@ fn configure_termux_nvim_server(app: &winit::platform::android::activity::Androi
     use std::time::Duration;
 
     fn reachable(address: &str) -> bool {
-        crate::android_server::termux_server_reachable(address)
+        crate::android_server::termux_server_ready(address)
     }
 
     fn use_server(address: &str, source: &str) {
@@ -364,11 +366,16 @@ fn bootstrap_android(app: &winit::platform::android::activity::AndroidApp) {
 
     // App-specific external storage needs no permission and is readable from
     // Termux, which makes first-run debugging possible without root.
-    let external = std::path::PathBuf::from("/sdcard/Android/data/dev.neovide.android/files");
-    if std::fs::create_dir_all(&external).is_ok() {
-        let _ = std::env::set_current_dir(&external);
-        unsafe {
-            std::env::set_var("NEOVIDE_BACKTRACES", external.join("neovide_backtraces.log"));
+    if let Some(external) = app.external_data_path() {
+        if std::fs::create_dir_all(&external).is_ok() {
+            let _ = std::env::set_current_dir(&external);
+            unsafe {
+                std::env::set_var(
+                    "NEOVIDE_BACKTRACES",
+                    external.join("neovide_backtraces.log"),
+                );
+            }
+            android_log(&format!("bootstrap: external data dir={}", external.display()));
         }
     }
 
@@ -549,6 +556,8 @@ fn app_main() -> ExitCode {
 
         let stderr_msg = generate_stderr_log_message(panic_info, &backtrace);
         eprintln!("{stderr_msg}");
+        #[cfg(target_os = "android")]
+        crate::android_log(&format!("android: panic: {stderr_msg}"));
 
         log_panic_to_file(panic_info, &backtrace, &None);
     }));
@@ -564,9 +573,14 @@ fn app_main() -> ExitCode {
         env::remove_var("ARGV0")
     };
 
+    #[cfg(target_os = "android")]
+    android_log("app_main: start");
+
     let settings = Arc::new(Settings::new());
     let config = Config::init();
     if let Err(err) = preflight(&settings) {
+        #[cfg(target_os = "android")]
+        android_log(&format!("app_main: preflight failed: {err:?}"));
         return report_startup_error(err, StartupErrorOutput::Stderr);
     }
 
@@ -578,8 +592,12 @@ fn app_main() -> ExitCode {
     let clipboard_handle = clipboard::ClipboardHandle::new(&clipboard);
     let setup_proxy = event_loop.create_proxy();
     if let Err(err) = setup(setup_proxy, settings.clone(), &config) {
+        #[cfg(target_os = "android")]
+        android_log(&format!("app_main: setup failed: {err:?}"));
         return handle_startup_errors(err, event_loop, settings.clone(), clipboard);
     }
+    #[cfg(target_os = "android")]
+    android_log("app_main: setup complete");
 
     // Set BgColor by default when using a transparent frame, so the titlebar text gets correct
     // color.
@@ -638,7 +656,15 @@ fn app_main() -> ExitCode {
         }
     };
 
+    #[cfg(target_os = "android")]
+    android_log("app_main: running event loop");
+
     let result = application.run(event_loop);
+    #[cfg(target_os = "android")]
+    match &result {
+        Ok(_) => android_log("app_main: event loop exited normally"),
+        Err(error) => android_log(&format!("app_main: event loop error: {error:?}")),
+    }
     match result {
         Ok(_) => application.runtime_tracker.exit_code(),
         Err(EventLoopError::ExitFailure(code)) => ExitCode::from(code as u8),
@@ -762,6 +788,8 @@ fn setup(
 
             let stderr_msg = generate_stderr_log_message(panic_info, &backtrace);
             eprintln!("{stderr_msg}");
+            #[cfg(target_os = "android")]
+            crate::android_log(&format!("android: panic: {stderr_msg}"));
 
             log_panic_to_file(panic_info, &backtrace, &path);
         }

@@ -17,7 +17,7 @@ features are finished.
 
 ### APK and native application
 
-- Package: `dev.neovide.android`, `android.app.NativeActivity`, `hasCode=false`.
+- Package: `dev.neovide.mvp`, `android.app.NativeActivity`, `hasCode=false`.
 - Native library: `libneovide.so` built from `neovide/` (Rust cdylib).
 - Packaging: `package-apk.sh` builds a minimal APK with `aapt2`, appends native
   libraries and `assets/`, then aligns and signs with v2/v3.
@@ -72,7 +72,7 @@ features are finished.
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ Android APK (dev.neovide.android)                            │
+│ Android APK (dev.neovide.mvp)                            │
 │  NativeActivity + libneovide.so                              │
 │  Skia renderer (GLES benchmark target; Vulkan optional)      │
 │  Touch/keyboard/session UI + JNI device bridges              │

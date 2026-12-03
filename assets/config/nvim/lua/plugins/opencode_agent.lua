@@ -150,34 +150,47 @@ function M.diagnostics()
 end
 
 function M.sessions()
-  local cmd = "cd " .. vim.fn.shellescape(project_root())
+  local root = project_root()
+  local cmd = "cd " .. vim.fn.shellescape(root)
     .. " && opencode session list --format json -n 100"
-  local out = vim.fn.system({ "sh", "-c", cmd })
-  if vim.v.shell_error ~= 0 then
-    vim.notify("Could not list OpenCode sessions", vim.log.levels.WARN)
-    return
-  end
-  local ok, sessions = pcall(vim.json.decode, out)
-  if not ok or type(sessions) ~= "table" or #sessions == 0 then
-    vim.notify("No OpenCode sessions in this project", vim.log.levels.INFO)
-    return
-  end
-
-  vim.ui.select(sessions, {
-    prompt = "OpenCode session",
-    format_item = function(session)
-      return (session.title or session.id) .. "  " .. tostring(session.id):sub(1, 12)
+  local out = {}
+  vim.fn.jobstart({ "sh", "-c", cmd }, {
+    stdout_buffered = true,
+    on_stdout = function(_, data)
+      if data then
+        vim.list_extend(out, data)
+      end
     end,
-  }, function(session)
-    if not session then
-      return
-    end
-    Snacks.terminal.toggle("opencode -s " .. vim.fn.shellescape(session.id), {
-      cwd = project_root(),
-      interactive = true,
-      win = { title = "OpenCode · " .. (session.title or "Session") },
-    })
-  end)
+    on_exit = function(_, code)
+      vim.schedule(function()
+        if code ~= 0 then
+          vim.notify("Could not list OpenCode sessions", vim.log.levels.WARN)
+          return
+        end
+        local raw = table.concat(out, "\n")
+        local ok, sessions = pcall(vim.json.decode, raw)
+        if not ok or type(sessions) ~= "table" or #sessions == 0 then
+          vim.notify("No OpenCode sessions in this project", vim.log.levels.INFO)
+          return
+        end
+        vim.ui.select(sessions, {
+          prompt = "OpenCode session",
+          format_item = function(session)
+            return (session.title or session.id) .. "  " .. tostring(session.id):sub(1, 12)
+          end,
+        }, function(session)
+          if not session then
+            return
+          end
+          Snacks.terminal.toggle("opencode -s " .. vim.fn.shellescape(session.id), {
+            cwd = root,
+            interactive = true,
+            win = { title = "OpenCode · " .. (session.title or "Session") },
+          })
+        end)
+      end)
+    end,
+  })
 end
 
 function M.stop()

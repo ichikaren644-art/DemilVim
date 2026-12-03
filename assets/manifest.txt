@@ -10,6 +10,7 @@ config/nvim/lua/config/keymaps.lua
 config/nvim/lua/config/lazy.lua
 config/nvim/lua/config/options.lua
 config/nvim/lua/demilvim/appearance.lua
+config/nvim/lua/demilvim/config_guard.lua
 config/nvim/lua/plugins/android_keyboard.lua
 config/nvim/lua/plugins/android_rice.lua
 config/nvim/lua/plugins/android_theme_sync.lua

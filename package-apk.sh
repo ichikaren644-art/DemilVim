@@ -25,6 +25,13 @@ fi
 rm -rf "$WORK"
 mkdir -p "$WORK/lib/arm64-v8a" "$WORK/build" "$WORK/build/classes"
 
+# Keep the asset extraction manifest in sync with the files that are actually
+# shipped. Android AssetManager enumeration is unreliable for nested assets.
+(
+  cd "$PROJECT_ROOT/assets"
+  find config data runtime fonts python -type f 2>/dev/null | sort > manifest.txt
+)
+
 # Pure-Rust builds need no Java. The virtual keyboard is drawn by Skia and
 # sends keys directly to Neovim, so no IME, EditText or JNI is involved.
 HAS_CODE=false

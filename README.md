@@ -13,10 +13,11 @@ development runtime, offline LazyVim, and an OpenCode terminal agent.
 
 Repository: `https://github.com/ichikaren644-art/DemilVim`
 
-Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/tag/v0.1.0`
+Latest release: `https://github.com/ichikaren644-art/DemilVim/releases/latest`
 
-Download `DemilVim-v0.1.0-arm64.apk` from the release page and tap it in Files
-to install. The shell installer cannot read FUSE-backed APK paths on device.
+Download `DemilVim-v0.2.4-arm64.apk` (with its matching `SHA256SUMS` file)
+from the release page and tap it in Files to install. The shell installer cannot
+read FUSE-backed APK paths on device.
 
 ## Preview
 

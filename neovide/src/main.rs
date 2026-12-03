@@ -45,6 +45,8 @@ use std::env::{self};
 use std::fs::File;
 use std::fs::OpenOptions;
 use std::fs::create_dir_all;
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::io::Write;
 use std::panic::PanicHookInfo;
 use std::panic::set_hook;
@@ -406,13 +408,18 @@ fn bootstrap_android(app: &winit::platform::android::activity::AndroidApp) {
     // Refresh the complete LazyVim bundle when any plugin is missing. Older
     // builds only checked lazy.nvim itself, so a partial extraction left core
     // GUI plugins absent and lazy.nvim tried to git clone them on every start.
-    let marker = home.join(".neovide-bundle-v40");
-
     let mut manifest_asset = assets
         .open(&CString::new("manifest.txt").unwrap())
         .expect("Missing APK asset: manifest.txt");
     let mut manifest = String::new();
     manifest_asset.read_to_string(&mut manifest).expect("Failed to read manifest.txt");
+
+    // Fingerprint the shipped manifest so an app update re-extracts new or
+    // changed files. A fixed marker name (the old `.neovide-bundle-v40`) made
+    // upgraded APKs keep a stale config forever, hiding new Lua modules.
+    let mut manifest_hasher = std::collections::hash_map::DefaultHasher::new();
+    manifest.hash(&mut manifest_hasher);
+    let marker = home.join(format!(".neovide-bundle-{:016x}", manifest_hasher.finish()));
 
     let mut lazy_plugins = std::collections::BTreeSet::new();
     for line in manifest.lines() {

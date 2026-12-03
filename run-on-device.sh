@@ -24,7 +24,21 @@ case "${1:-all}" in
     # real Termux home instead of Neovide's bundled fallback.
     SERVER=${SERVER:-127.0.0.1:7777}
     SERVER_LOG=$LOGDIR/termux-nvim-server.log
-    server_running() { nvim --server "$SERVER" --remote-expr '1' >/dev/null 2>&1; }
+    # `nvim --server --remote-expr` can hang on this build even when the server
+    # is healthy; make the server itself write a marker and wait for it.
+    server_running() {
+      local marker="$LOGDIR/.demilvim-probe-$$-$RANDOM"
+      rm -f "$marker"
+      timeout -k 1 2 nvim --clean -u NONE --server "$SERVER" \
+        --remote-send "<Cmd>call writefile(['ok'], '$marker')<CR>" \
+        >/dev/null 2>&1 || true
+      for _ in $(seq 1 40); do
+        [ -s "$marker" ] && { rm -f "$marker"; return 0; }
+        sleep 0.05
+      done
+      rm -f "$marker"
+      return 1
+    }
     if ! server_running; then
       nohup bash "$PROJECT_ROOT/start-termux-neovide.sh" >"$SERVER_LOG" 2>&1 </dev/null &
       for _ in $(seq 1 40); do

@@ -147,7 +147,8 @@ _demilvim_autostart() {
         done
     fi
     [[ -n "$script" ]] || return 0
-    timeout -k 1 2 nvim --server "$server" --remote-expr '1' >/dev/null 2>&1 && return 0
+    # The start script is idempotent and detects an existing nvim by process,
+    # so no fragile `--remote-expr` health probe is needed here.
     nohup bash "$script" >/dev/null 2>&1 </dev/null &
     disown 2>/dev/null || true
 }

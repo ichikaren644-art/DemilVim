@@ -16,6 +16,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -166,40 +167,61 @@ def peer_uid(sock: socket.socket) -> int:
 
 
 def nvim_status() -> dict:
-    expression = (
-        'luaeval("vim.fn.json_encode({pid=vim.fn.getpid(),'
-        'mode=vim.api.nvim_get_mode().mode,uis=#vim.api.nvim_list_uis(),'
-        'changed=#vim.tbl_filter(function(b) return b.changed == 1 end, '
-        'vim.fn.getbufinfo())})")'
+    # This Neovim build's `--remote-expr` client can hang forever waiting for a
+    # reply even when the server is healthy. Ask the running nvim main loop to
+    # write a status file with `--remote-send` (which returns immediately), then
+    # read it back. A truly hung server simply never writes the file.
+    descriptor, marker = tempfile.mkstemp(prefix="demilvim-status-", suffix=".json")
+    os.close(descriptor)
+    os.unlink(marker)
+    lua = (
+        "vim.fn.writefile({vim.fn.json_encode({pid=vim.fn.getpid(),"
+        "mode=vim.api.nvim_get_mode().mode,uis=#vim.api.nvim_list_uis(),"
+        "changed=#vim.tbl_filter(function(b) return b.changed == 1 end, "
+        f"vim.fn.getbufinfo())}})}}, '{marker}')"
     )
     try:
-        result = subprocess.run(
-            [
-                "nvim",
-                "--clean",
-                "-u",
-                "NONE",
-                "--server",
-                NVIM_SERVER,
-                "--remote-expr",
-                expression,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=3,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise IpcError("NVIM_UNAVAILABLE", "nvim status probe failed") from error
-    if result.returncode != 0:
-        raise IpcError("NVIM_UNAVAILABLE", "nvim status probe failed")
-    try:
-        value = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        raise IpcError("NVIM_UNAVAILABLE", "nvim status payload invalid") from error
-    if not isinstance(value, dict):
-        raise IpcError("NVIM_UNAVAILABLE", "nvim status payload invalid")
-    return value
+        try:
+            subprocess.run(
+                [
+                    "nvim",
+                    "--clean",
+                    "-u",
+                    "NONE",
+                    "--server",
+                    NVIM_SERVER,
+                    "--remote-send",
+                    f"<Cmd>lua {lua}<CR>",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise IpcError("NVIM_UNAVAILABLE", "nvim status probe failed") from error
+
+        deadline = time.monotonic() + 2.5
+        while time.monotonic() < deadline:
+            try:
+                with open(marker, encoding="utf-8") as handle:
+                    raw = handle.read()
+            except FileNotFoundError:
+                raw = ""
+            if raw:
+                try:
+                    value = json.loads(raw)
+                except json.JSONDecodeError:
+                    value = None
+                if isinstance(value, dict):
+                    return value
+            time.sleep(0.05)
+        raise IpcError("NVIM_UNAVAILABLE", "nvim status probe timed out")
+    finally:
+        try:
+            os.unlink(marker)
+        except OSError:
+            pass
 
 
 def bridge_call(operation: str, params: dict) -> dict:

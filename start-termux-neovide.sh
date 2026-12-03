@@ -60,7 +60,12 @@ BACKOFF=1
 LAST_START=0
 
 server_pid() {
-  pgrep -f "nvim --headless --listen $SERVER" | head -1 || true
+  # Anchor to the actual nvim argv. A plain `pgrep -f` also matches any shell
+  # whose command line merely mentions this pattern (for example a manual
+  # `bash start-termux-neovide.sh` wrapper), which made the script believe a
+  # stalled server existed and refuse to start a real one. Allow trailing file
+  # arguments after the listen address.
+  pgrep -f "^[^ ]*/nvim --headless --listen $SERVER( |$)" | head -1 || true
 }
 
 supervisor_pid() {
@@ -88,7 +93,7 @@ supervisor_pid() {
 start_ipc() {
   [ -f "$IPC_SCRIPT" ] || return 0
   local gui_uid allowed
-  gui_uid=$(pm list packages -U dev.neovide.android 2>/dev/null \
+  gui_uid=$(pm list packages -U dev.neovide.mvp 2>/dev/null \
     | sed -n 's/.*uid:\([0-9][0-9]*\).*/\1/p' | head -1 || true)
   allowed="$(id -u)"
   if [ -n "$gui_uid" ]; then
@@ -112,11 +117,57 @@ stop_ipc() {
   rm -f "$IPC_TOKEN_FILE" "${IPC_TOKEN_FILE}.tmp"
 }
 
-# A process-based liveness check never blocks. RPC probing is separate and has a
-# strict timeout: an interactive prompt inside nvim can stall RPC indefinitely,
-# but that is not a reason to kill the user's session or start a second server.
+# The Termux Neovim build's `--remote-expr` client hangs forever waiting for a
+# reply even when the server is perfectly healthy. Raw msgpack and
+# `--remote-send` both work instantly, so probe by asking the running nvim to
+# write a file: only a live main loop executes the command. This never trusts a
+# mere open TCP socket or a one-way send.
+RPC_PROBE_TIMEOUT=${RPC_PROBE_TIMEOUT:-2}
+
+rpc_probe_file() {
+  local marker=$1
+  local seconds=${2:-$RPC_PROBE_TIMEOUT}
+  local i
+  rm -f "$marker"
+  # `<Cmd>` keeps the command out of command-line history and is not affected
+  # by the user's current mode; the path is single-quoted for Vimscript.
+  timeout -k 1 "$seconds" nvim --clean -u NONE --server "$SERVER" \
+    --remote-send "<Cmd>call writefile(['ok'], '$marker')<CR>" \
+    >/dev/null 2>&1 || true
+  for ((i = 0; i < seconds * 20; i++)); do
+    if [ -s "$marker" ]; then
+      rm -f "$marker"
+      return 0
+    fi
+    sleep 0.05
+  done
+  rm -f "$marker"
+  return 1
+}
+
 rpc_alive() {
-  { timeout -k 1 2 nvim --server "$SERVER" --remote-expr '1' >/dev/null 2>&1; } 2>/dev/null
+  rpc_probe_file "$STATE_DIR/.demilvim-rpc-$$-$RANDOM"
+}
+
+# Count unsaved buffers through the same in-nvim heartbeat. Returns 1 when the
+# count cannot be obtained (server truly busy/hung) and prints nothing.
+rpc_changed_count() {
+  local marker="$STATE_DIR/.demilvim-changed-$$-$RANDOM"
+  local i
+  rm -f "$marker"
+  timeout -k 1 4 nvim --clean -u NONE --server "$SERVER" \
+    --remote-send "<Cmd>lua vim.fn.writefile({tostring(#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo()))}, '$marker')<CR>" \
+    >/dev/null 2>&1 || true
+  for ((i = 0; i < 80; i++)); do
+    if [ -s "$marker" ]; then
+      head -1 "$marker"
+      rm -f "$marker"
+      return 0
+    fi
+    sleep 0.05
+  done
+  rm -f "$marker"
+  return 1
 }
 
 write_status() {
@@ -172,14 +223,9 @@ if [[ ${1:-} == --recover ]]; then
     exit 1
   fi
 
-  # Write to a file, not to a command-substitution pipe: a stalled RPC client
-  # can leave a child holding the pipe open even after timeout kills nvim.
-  probe_file=$(mktemp) || probe_file="$STATE_DIR/.demilvim-changed-probe"
-  timeout -k 1 4 nvim --clean -u NONE --server "$SERVER" \
-    --remote-expr 'luaeval("vim.fn.json_encode({changed=#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo())})")' \
-    >"$probe_file" 2>/dev/null || true
-  changed=$(sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' "$probe_file" | head -1 || true)
-  rm -f "$probe_file"
+  # Ask the live nvim main loop for the count; a hung loop simply never writes
+  # the file, which is the safe "cannot verify" result.
+  changed=$(rpc_changed_count || true)
   if [ -z "$changed" ]; then
     if [ "${DEMILVIM_FORCE_RECOVER:-0}" != 1 ]; then
       echo "RPC is stalled; unsaved buffers cannot be verified safely" >&2
@@ -310,9 +356,9 @@ while true; do
     if [ -f "$IPC_SCRIPT" ] && { [ -z "$IPC_PID" ] || ! kill -0 "$IPC_PID" 2>/dev/null; }; then
       start_ipc
     fi
-    # Publish a fresh status before probing. If an RPC client ever hangs, the
-    # file still reflects the live process instead of a stale snapshot.
-    write_status stalled "$CHILD_PID" "$$" false
+    # Probe first, then publish: writing "stalled" before probing made the
+    # status flap every 5s, and the app could read that transient value during
+    # its own startup check and give up on a healthy server.
     if rpc_alive; then
       rpc_failures=0
       write_status running "$CHILD_PID" "$$" true
@@ -321,11 +367,9 @@ while true; do
       fi
     else
       rpc_failures=$((rpc_failures + 1))
+      write_status stalled "$CHILD_PID" "$$" false
       if [ "$rpc_failures" -ge 2 ]; then
-        probe_file=$(mktemp) || probe_file="$STATE_DIR/.demilvim-changed-probe"
-        timeout -k 1 4 nvim --clean -u NONE --server "$SERVER"           --remote-expr 'luaeval("vim.fn.json_encode({changed=#vim.tbl_filter(function(b) return b.changed == 1 end, vim.fn.getbufinfo())})")'           >"$probe_file" 2>/dev/null || true
-        changed=$(sed -n 's/.*"changed":\([0-9][0-9]*\).*/\1/p' "$probe_file" | head -1 || true)
-        rm -f "$probe_file"
+        changed=$(rpc_changed_count || true)
         if [ "$changed" = "0" ]; then
           echo "Watchdog: RPC stalled with no modified buffers; restarting nvim at $SERVER"
           kill "$CHILD_PID" 2>/dev/null || true

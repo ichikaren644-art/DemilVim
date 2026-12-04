@@ -2,7 +2,7 @@
   <img src="docs/images/demilvim-icon.png" alt="DemilVim APK icon" width="150">
 </p>
 
-<h1 align="center">DemilVim Android IDE</h1>
+<h1 align="center">DemilVim Android IDE GUI for NeoVim</h1>
 
 <p align="center">
   <img src="docs/images/demilvim-banner.png" alt="DemilVim Android IDE banner" width="900">

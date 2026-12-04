@@ -286,13 +286,6 @@ available:
 :DemilConfigCheck   "validates syntax without killing the server"
 ```
 
-- **compact** (0.85) — more content fits on the vertical screen
-- **normal** (1.0) — default, unchanged UI size
-- **full** (1.25) — larger UI elements, less content visible
-
-The setting is stored in `~/.local/share/nvim/demilvim/appearance.json` and
-survives server restarts. Change it interactively with:
-
 ```lua
 appearance.set_screen_scale("compact")   -- or "normal" / "full"
 ```

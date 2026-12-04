@@ -240,9 +240,41 @@ starts and was rolled back.
 
 ## OpenCode (optional)
 
+OpenCode's binary is built for regular Linux (glibc), but Termux uses Android's
+libc (bionic), so running it directly fails with `not found`. The `grun` tool
+from `glibc-runner` runs glibc programs inside Termux, with no proot-distro
+needed.
+
 ```sh
-curl -fsSL https://opencode.ai/v2/install | bash
+# 1. Install the glibc tools
+pkg update
+pkg install -y glibc-repo
+pkg install -y glibc-runner curl
+
+# 2. Run the installer (installs to ~/.opencode/bin/)
+curl -fsSL https://opencode.ai/install | bash
+
+# 3. Run the real binary through glibc
+grun ~/.opencode/bin/opencode.bin
+
+# 4. Make it permanent
+echo "alias opencode='grun ~/.opencode/bin/opencode.bin'" >> ~/.bashrc
+source ~/.bashrc
+opencode
 ```
+
+If you are in `sh`, run `bash` first, because `sh` does not read `~/.bashrc`.
+
+### OpenCode troubleshooting
+
+| Error | Cause | Fix |
+|---|---|---|
+| `opencode: not found` | Install dir not on PATH, or a glibc binary running in bare Termux | Use the `grun` steps above |
+| `invalid ELF header` | `grun` was pointed at the wrapper script, not the binary | Use `opencode.bin` |
+| `unrecognized option '--workdir'` | The wrapper calls `proot-distro` with a flag newer versions do not accept | Skip the wrapper and use the alias |
+| `Database is not empty and has no session table` | Leftover database from a failed first run | `mv ~/.local/share/opencode ~/.local/share/opencode.bak`, then relaunch |
+
+The last fix only resets OpenCode's own history, not your projects.
 
 ## Screen scale for phones
 
